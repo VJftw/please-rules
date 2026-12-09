@@ -58,10 +58,10 @@ $ cd site && plz run //site:public_hugo -- server
 | Key           | Default                   | Description |
 | ------------- | ------------------------- | ----------- |
 | `Tool`        | `//third_party/hugo:hugo` | The `hugo` executable: a build target, or a command on the host's PATH. |
-| `ToolVersion` | `0.166.0`                 | The Hugo version the default `Tool` downloads. |
+| `ToolVersion` | newest mirrored           | The Hugo version the default `Tool` downloads. |
 | `ToolVariant` | `extended`                | Which build the default `Tool` downloads: `extended`, `hugo`, `extended_withdeploy` or `withdeploy`. |
 
-The `extended` build's checksums for every Hugo release are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- hugo`). Other variants are downloaded unverified unless you give `hugo_tool` `hashes`.
+The `extended` build's checksums for every Hugo release are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- hugo`). The default version is the newest release in the mirror, and moves to each new release as it's mirrored - set it yourself to stay on a version. Other variants are downloaded unverified unless you give `hugo_tool` `hashes`.
 
 ## Testing
 

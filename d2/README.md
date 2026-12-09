@@ -64,12 +64,12 @@ A PDF's bytes differ from one render to the next (D2 embeds the time it was rend
 | Key             | Default               | Description |
 | --------------- | --------------------- | ----------- |
 | `Tool`          | `//third_party/d2:d2` | The `d2` executable: a build target, or a command on the host's PATH. |
-| `ToolVersion`   | `0.11.0`              | The D2 version the default `Tool` downloads. |
+| `ToolVersion`   | newest mirrored       | The D2 version the default `Tool` downloads. |
 | `DefaultFormat` | `svg`                 | `d2_diagram`'s default `format`. |
 | `DefaultLayout` | `dagre`               | `d2_diagram`'s default `layout` - e.g. `dagre` or `elk`. |
 | `DefaultTheme`  | `0`                   | `d2_diagram`'s default `theme`, as an ID or name - see `d2 themes`. |
 
-Every D2 release from 0.8.2 (the first to publish a `SHA256SUMS` file) has its checksums in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- d2`). For an older version, give `d2_tool` its `hashes`.
+Every D2 release from 0.8.2 (the first to publish a `SHA256SUMS` file) has its checksums in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- d2`). The default version is the newest release in the mirror, and moves to each new release as it's mirrored - set it yourself to stay on a version. For an older version, give `d2_tool` its `hashes`.
 
 ## Testing
 

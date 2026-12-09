@@ -5,7 +5,7 @@ use ../lib/greeting.nu
 use lib/shout.nu
 use runfiles.nu
 
-def main [expected_name: string] {
+def main [expected_name: string, expected_version: string] {
     assert equal (greeting greet "Please") "Hello, Please!"
     assert equal (shout greet "Please") "HELLO, PLEASE!"
 
@@ -16,6 +16,7 @@ def main [expected_name: string] {
     assert equal (open (runfiles rlocation app/name.txt) | str trim) $expected_name
     assert equal (open (runfiles rlocation app/greeting.txt)) "HELLO, BUILD!"
 
-    # The plugin's pinned Nushell version, not whatever `nu` might be on PATH.
-    assert equal (version | get version) "0.116.0"
+    # The plugin's configured Nushell version (passed in from BUILD), not
+    # whatever `nu` might be on PATH.
+    assert equal (version | get version) $expected_version
 }
