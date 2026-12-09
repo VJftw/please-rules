@@ -4,8 +4,9 @@ name: Nightly
 # `build_defs/*versions.build_defs` - see .github/scripts/mirror.nu and each
 # plugin's README's Checksum mirror section), so newly released tool versions
 # work without explicit hashes - and moves each plugin's default tool version
-# to the newest one mirrored, so the plugins download the latest release
-# unless a user pins a version.
+# (and any other version pin, such as the terraform plugin's own Nushell) to
+# the newest one mirrored, so the plugins download the latest release unless
+# a user pins a version. The pull request lists each change.
 #
 # Every plugin's mirrors are refreshed in parallel (one `update` job each),
 # then all of their changes go into a single pull request, `chore: update
@@ -73,6 +74,9 @@ jobs:
           # the runner's IP.
           GITHUB_TOKEN: ${{ github.token }}
           MIRRORS: ${{ matrix.mirrors }}
+          # What each mirror changed (versions newly mirrored, version pins
+          # moved), for the pull request's description.
+          MIRROR_SUMMARY: ${{ runner.temp }}/${{ matrix.plugin }}.summary.md
         # MIRRORS is deliberately unquoted - one argument per mirror.
         run: plz run //scripts:mirror -- $MIRRORS
 
@@ -97,7 +101,9 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         with:
           name: mirrors-${{ matrix.plugin }}
-          path: ${{ runner.temp }}/${{ matrix.plugin }}.patch
+          path: |
+            ${{ runner.temp }}/${{ matrix.plugin }}.patch
+            ${{ runner.temp }}/${{ matrix.plugin }}.summary.md
           retention-days: 1
 
   pull-request:
@@ -144,6 +150,11 @@ jobs:
           fi
           echo "title=${TITLE}" >>"$GITHUB_OUTPUT"
           {
+            echo "changes<<EOF"
+            cat "$PATCHES"/*.summary.md 2>/dev/null || true
+            echo "EOF"
+          } >>"$GITHUB_OUTPUT"
+          {
             echo "plugins<<EOF"
             echo "$plugins"
             echo "EOF"
@@ -171,13 +182,15 @@ jobs:
           commit-message: ${{ steps.bump.outputs.title }}
           body: |
             Newly published tool versions, from the checksum mirrors
-            (`cd .github && plz run //scripts:mirror`) - each plugin's
-            default moving to the newest - for:
+            (`cd .github && plz run //scripts:mirror`), with every version pinned to
+            the newest one moved to it:
 
-            ${{ steps.bump.outputs.plugins }}
+            ${{ steps.bump.outputs.changes }}
 
             with the patch version bump and `registry/` entry this title
-            implies for each.
+            implies for each changed plugin:
+
+            ${{ steps.bump.outputs.plugins }}
 
             Opened by the [Nightly workflow](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) - the next run updates this pull request.
           labels: dependencies

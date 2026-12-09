@@ -63,7 +63,7 @@ export def mirror []: nothing -> record {
         name: "Helm"
         file: [k8s build_defs helm_versions.build_defs]
         variable: HELM_VERSIONS
-        default: (common plzconfig-default k8s helm_version)
+        pins: [(common plzconfig-default k8s helm_version)]
         description: {|ctx| [
             $"GPG-verified Helm ($MAJOR).x release checksums - get.helm.sh's <archive>.sha256,"
             "checked against the GitHub release's <archive>.sha256.asc signature with Helm's"

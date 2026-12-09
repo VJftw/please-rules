@@ -95,7 +95,7 @@ export def mirror []: nothing -> record {
         name: "kubectl"
         file: [k8s build_defs kubectl_versions.build_defs]
         variable: KUBECTL_VERSIONS
-        default: (common plzconfig-default k8s kubectl_version)
+        pins: [(common plzconfig-default k8s kubectl_version)]
         description: {|ctx| [
             $"kubectl ($MAJOR).x release checksums - cosign-verified against Kubernetes' own"
             "release identity for signed releases, plain-HTTPS-fetched for unsigned ones:"

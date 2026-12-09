@@ -119,7 +119,7 @@ $ cd .github && plz run //scripts:mirror
 $ cd .github && plz run //scripts:mirror -- terraform helm
 ```
 
-Each refresh also moves the plugin's default version of the tool (e.g. opa's `ToolVersion`) to the newest one mirrored, so a plugin downloads the latest release unless you set that version yourself - pin it to stay on one.
+Each refresh also moves the plugin's default version of the tool (e.g. opa's `ToolVersion`) to the newest one mirrored, so a plugin downloads the latest release unless you set that version yourself - pin it to stay on one. The same goes for the terraform plugin's own Nushell (`terraform/third_party/nushell/BUILD`, with its hashes), which follows the newest Nushell release. The examples' deliberately older versions (e.g. terraform's) are left alone.
 
 It's incremental - only releases published since the last refresh are looked up - and `.github/workflows/nightly.yml` runs it every night, opening (or updating) a single `chore: update version mirrors` pull request with any new versions, including each changed plugin's version bump and registry entry. See that workflow's own comments for the GitHub App it can open it as, so CI runs on it.
 
@@ -131,7 +131,7 @@ $ cd .github && plz run //scripts:mirror -- --all terraform
 
 ### Adding a mirror
 
-Each tool's mirror is a module in `.github/scripts/mirrors/` exporting `mirror []`, which returns a record of what's specific to that tool: its name, generated file and variable, the header describing it, how to list its versions and how to get one version's verified checksums - plus, optionally, a setup step such as importing signing keys, and where its plugin's default version is set (see `plzconfig-default`). The driver they share - `mirrors/common.nu` - does the rest, and documents that record in full. Add the module to the `tools` record in `mirror.nu`, and the tool to its plugin's entry in `nightly.yml`'s matrix.
+Each tool's mirror is a module in `.github/scripts/mirrors/` exporting `mirror []`, which returns a record of what's specific to that tool: its name, generated file and variable, the header describing it, how to list its versions and how to get one version's verified checksums - plus, optionally, a setup step such as importing signing keys, and the version pins to keep at the newest release - its plugin's default version (see `plzconfig-default`), and any others. The driver they share - `mirrors/common.nu` - does the rest, and documents that record in full. Add the module to the `tools` record in `mirror.nu`, and the tool to its plugin's entry in `nightly.yml`'s matrix.
 
 ## Adding a new plugin
 

@@ -39,7 +39,7 @@ export def mirror []: nothing -> record {
         name: "Hugo"
         file: [hugo build_defs versions.build_defs]
         variable: HUGO_VERSIONS
-        default: (common plzconfig-default hugo tool_version)
+        pins: [(common plzconfig-default hugo tool_version)]
         description: {|ctx| [
             "The \"extended\" Hugo release variant's checksums, from Hugo's own combined"
             "checksums.txt release asset: hugo_tool's default hashes for a version it"

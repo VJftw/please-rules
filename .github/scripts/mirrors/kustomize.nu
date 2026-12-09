@@ -30,7 +30,7 @@ export def mirror []: nothing -> record {
         name: "kustomize"
         file: [k8s build_defs kustomize_versions.build_defs]
         variable: KUSTOMIZE_VERSIONS
-        default: (common plzconfig-default k8s kustomize_version)
+        pins: [(common plzconfig-default k8s kustomize_version)]
         description: {|ctx| [
             $"kustomize ($MAJOR).x release checksums, from kustomize's own release checksums.txt:"
             "kustomize_tool's default hashes for a version it isn't given `hashes` for."
