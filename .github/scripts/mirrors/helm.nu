@@ -1,18 +1,14 @@
-# Regenerates k8s/build_defs/helm_versions.build_defs: a GPG-verified mirror
-# of Helm 3.x release checksums, used by helm_tool as the default hashes for
-# a version it isn't given `hashes` for.
+# Helm's checksum mirror (k8s/build_defs/helm_versions.build_defs): the
+# default hashes helm_tool uses for a version it isn't given `hashes` for.
 #
-# Shells out to a real `gpg` binary on PATH for signature verification. Helm
-# doesn't publish a plain checksums manifest as a GitHub release asset (only
-# detached `.asc` signatures) - the plain per-platform `<archive>.sha256`
-# lives at get.helm.sh itself, verified here against the matching
+# GPG-verified, with a real `gpg` binary on PATH. Helm doesn't publish a
+# plain checksums manifest as a GitHub release asset (only detached `.asc`
+# signatures) - the plain per-platform `<archive>.sha256` lives at
+# get.helm.sh itself, verified here against the matching
 # `<archive>.sha256.asc` detached signature from the GitHub release, using
-# Helm's own published `KEYS` file. Bounded to the 3.x line. Incremental -
-# see mirror.nu.
-#
-#   cd .github && plz run //scripts/mirrors:helm
+# Helm's own published `KEYS` file. Bounded to the 3.x line. See common.nu.
 
-use scripts/mirrors/mirror.nu
+use scripts/mirrors/common.nu
 
 const GET_HELM_BASE_URL = "https://get.helm.sh"
 const HELM_KEYS_URL = "https://raw.githubusercontent.com/helm/helm/main/KEYS"
@@ -39,23 +35,14 @@ def archive-ext [platform: string]: nothing -> string {
     if ($platform | str starts-with "windows-") { "zip" } else { "tar.gz" }
 }
 
-def import-helm-keys [gnupg_home: string] {
-    # Fetched fresh each run rather than hardcoded, so a key rotation/new
-    # maintainer doesn't silently break this.
-    let keys = (mirror fetch $HELM_KEYS_URL)
-    with-env {GNUPGHOME: $gnupg_home} {
-        $keys | ^gpg --quiet --import
-    }
-}
-
 # Fetches + GPG-verifies `version`/`platform`'s sha256. Returns the hex
 # digest, or null if unavailable/unverifiable.
 def fetch-verified-sha256 [version: string, platform: string, gnupg_home: string]: nothing -> any {
     let archive = $"helm-v($version)-($platform).(archive-ext $platform)"
     let fetched = (try {
         {
-            sha256_raw: (mirror fetch $"($GET_HELM_BASE_URL)/($archive).sha256")
-            sig: (mirror fetch $"https://github.com/helm/helm/releases/download/v($version)/($archive).sha256.asc")
+            sha256_raw: (common fetch $"($GET_HELM_BASE_URL)/($archive).sha256")
+            sig: (common fetch $"https://github.com/helm/helm/releases/download/v($version)/($archive).sha256.asc")
         }
     } catch {
         null
@@ -64,58 +51,43 @@ def fetch-verified-sha256 [version: string, platform: string, gnupg_home: string
         print --stderr $"> No sha256/signature for helm ($version) ($platform), skipping"
         return null
     }
-
-    let dir = (mktemp --directory)
-    let sum_path = ($dir | path join sum)
-    let sig_path = ($dir | path join sum.asc)
-    # The signature is over the exact bytes of the fetched .sha256 file -
-    # write it back out unmodified: gpg verification is byte-exact.
-    $fetched.sha256_raw | save --raw $sum_path
-    $fetched.sig | save --raw $sig_path
-    let result = (with-env {GNUPGHOME: $gnupg_home} {
-        ^gpg --verify $sig_path $sum_path | complete
-    })
-    rm --recursive --force $dir
-
-    if not ($result.stderr | str contains "Good signature") {
+    if not (common gpg-verified $gnupg_home $fetched.sha256_raw $fetched.sig) {
         print --stderr $"> Could not verify signature for helm ($version) ($platform), skipping"
         return null
     }
     $fetched.sha256_raw | decode utf-8 | split words | first
 }
 
-def main [] {
-    let file = ([(mirror repo-root) k8s build_defs helm_versions.build_defs] | path join)
-    let existing = (mirror load-existing $file HELM_VERSIONS)
-    print --stderr $"($existing | columns | length) versions already mirrored"
-
-    let gnupg_home = (mktemp --directory)
-    import-helm-keys $gnupg_home
-
-    let versions = (mirror list-new-github-versions helm/helm ($existing | columns) {|releases|
-        $releases
-        | get tag_name
-        | parse --regex ('^v(?<version>' + $MAJOR + '\.[0-9]+\.[0-9]+)$')
-        | get version
-    })
-    print --stderr $"Found ($versions | length) Helm ($MAJOR).x release\(s\) not mirrored yet"
-
-    let new_entries = ($versions | reduce --fold {} {|version, acc|
-        print --stderr $"Processing Helm ($version)..."
-        let platform_shas = ($PLATFORMS | reduce --fold {} {|platform, shas|
-            let sha256 = (fetch-verified-sha256 $version $platform $gnupg_home)
-            if $sha256 == null { $shas } else { $shas | insert ($platform | str replace "-" "_") $sha256 }
-        })
-        if ($platform_shas | is-empty) { $acc } else { $acc | insert $version $platform_shas }
-    })
-    rm --recursive --force $gnupg_home
-
-    mirror write-mirror $file HELM_VERSIONS [
-        "GENERATED by `cd .github && plz run //scripts/mirrors:helm` - see"
-        ".github/scripts/mirrors/helm.nu."
-        ""
-        $"GPG-verified Helm ($MAJOR).x release checksums - get.helm.sh's <archive>.sha256,"
-        "checked against the GitHub release's <archive>.sha256.asc signature with Helm's"
-        "own KEYS file: helm_tool's default hashes for a version it isn't given `hashes` for."
-    ] ($new_entries | merge $existing)
+export def mirror []: nothing -> record {
+    {
+        name: "Helm"
+        file: [k8s build_defs helm_versions.build_defs]
+        variable: HELM_VERSIONS
+        description: {|ctx| [
+            $"GPG-verified Helm ($MAJOR).x release checksums - get.helm.sh's <archive>.sha256,"
+            "checked against the GitHub release's <archive>.sha256.asc signature with Helm's"
+            "own KEYS file: helm_tool's default hashes for a version it isn't given `hashes` for."
+        ] }
+        setup: {|scratch|
+            # Fetched fresh each run rather than hardcoded, so a key rotation
+            # or new maintainer doesn't silently break this.
+            let gnupg_home = ($scratch | path join gnupg)
+            common gpg-import $gnupg_home (common fetch $HELM_KEYS_URL)
+            {gnupg_home: $gnupg_home}
+        }
+        versions: {|ctx, known|
+            common list-new-github-versions helm/helm $known {|releases|
+                $releases
+                | get tag_name
+                | parse --regex ('^v(?<version>' + $MAJOR + '\.[0-9]+\.[0-9]+)$')
+                | get version
+            }
+        }
+        checksums: {|ctx, version|
+            $PLATFORMS | reduce --fold {} {|platform, shas|
+                let sha256 = (fetch-verified-sha256 $version $platform $ctx.gnupg_home)
+                if $sha256 == null { $shas } else { $shas | insert ($platform | str replace "-" "_") $sha256 }
+            }
+        }
+    }
 }

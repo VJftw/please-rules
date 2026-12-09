@@ -1,113 +1,86 @@
-# Regenerates terraform/build_defs/versions.build_defs: a GPG-verified mirror
-# of Terraform 1.x release checksums, used by the terraform plugin as the
-# default hashes for a version it isn't given any for.
+# Terraform's checksum mirror (terraform/build_defs/versions.build_defs):
+# Terraform 1.x release checksums, the terraform plugin's default hashes for
+# a version it isn't given any for.
 #
-# Shells out to a real `gpg` binary on PATH for signature verification:
-# scrapes releases.hashicorp.com's 1.x release list, and verifies each new
-# release's SHA256SUMS against HashiCorp's published GPG signature. Its
-# releases are one small listing, so - like PlantUML's - this looks up every
-# version not already in the file. Incremental - see mirror.nu.
-#
-#   cd .github && plz run //scripts/mirrors:terraform
+# GPG-verified, with a real `gpg` binary on PATH: scrapes
+# releases.hashicorp.com's 1.x release list, and verifies each release's
+# SHA256SUMS against HashiCorp's published GPG signature. Its releases are one
+# small listing, so it's always read whole. See common.nu.
 
-use scripts/mirrors/mirror.nu
+use scripts/mirrors/common.nu
 
 const HASHICORP_RELEASES_BASE_URL = "https://releases.hashicorp.com"
 const HASHICORP_PGP_KEY_URL = "https://www.hashicorp.com/.well-known/pgp-key.txt"
 
-def list-terraform-versions []: nothing -> list<string> {
-    # Newest-first, matching the page's own listing order.
-    mirror fetch $"($HASHICORP_RELEASES_BASE_URL)/terraform"
-    | decode utf-8
-    | parse --regex 'href="/terraform/(?<version>[^"]+)/"'
-    | get version
-    | where {|v| $v =~ '^1\.[0-9]+\.[0-9]+$' }
-}
-
-# Imports HashiCorp's key into `gnupg_home`, returning its (short) key ID.
-def import-hashicorp-key [gnupg_home: string]: nothing -> string {
+# Imports HashiCorp's published key(s) into `gnupg_home`, returning each one's
+# (short) key ID - which its releases' signature files are named after.
+def import-hashicorp-keys [gnupg_home: string]: nothing -> list<string> {
     # Fetched fresh each run rather than hardcoded, so a key rotation doesn't
     # silently break this - see https://www.hashicorp.com/trust/security.
-    let key_bytes = (mirror fetch $HASHICORP_PGP_KEY_URL)
-
-    let key_id = ($key_bytes | ^gpg --with-colons --show-keys
+    # During a rotation the file can hold the old and new keys together, so
+    # every key in it is used.
+    let key_bytes = (common fetch $HASHICORP_PGP_KEY_URL)
+    let key_ids = ($key_bytes | ^gpg --with-colons --show-keys
         | lines
         | each {|line| $line | split row ":" }
         | where {|fields| $fields.0 == "pub" }
-        | get --optional 0.4
+        | each {|fields| $fields.4 | str substring (-8).. }
     )
-    if $key_id == null {
+    if ($key_ids | is-empty) {
         error make {msg: $"Could not extract a key ID from ($HASHICORP_PGP_KEY_URL)"}
     }
-
-    with-env {GNUPGHOME: $gnupg_home} {
-        $key_bytes | ^gpg --quiet --import
-    }
-    $key_id | str substring (-8)..
+    common gpg-import $gnupg_home $key_bytes
+    $key_ids
 }
 
-# Fetches + GPG-verifies `version`'s SHA256SUMS. Returns its content, or null
-# if unavailable/unverifiable.
-def fetch-verified-sums [version: string, key_id: string, gnupg_home: string]: nothing -> any {
+# `version`'s {platform: sha256}, from its SHA256SUMS - verified against its
+# signature by any of `key_ids` (the first one that's published and
+# verifies) - or null if it's unavailable/unverifiable.
+def checksums [version: string, key_ids: list<string>, gnupg_home: string]: nothing -> any {
     let base = $"($HASHICORP_RELEASES_BASE_URL)/terraform/($version)/terraform_($version)"
-    let fetched = (try {
-        {sums: (mirror fetch $"($base)_SHA256SUMS"), sig: (mirror fetch $"($base)_SHA256SUMS.($key_id).sig")}
-    } catch {
-        null
-    })
-    if $fetched == null {
+    let sums = (try { common fetch $"($base)_SHA256SUMS" } catch { null })
+    if $sums == null {
         print --stderr $"> No SHA256SUMS for ($version), skipping"
         return null
     }
-
-    let dir = (mktemp --directory)
-    let sums_path = ($dir | path join sums)
-    let sig_path = ($dir | path join sums.sig)
-    $fetched.sums | save --raw $sums_path
-    $fetched.sig | save --raw $sig_path
-    let result = (with-env {GNUPGHOME: $gnupg_home} {
-        ^gpg --verify $sig_path $sums_path | complete
+    let verified = ($key_ids | any {|key_id|
+        let sig = (try { common fetch $"($base)_SHA256SUMS.($key_id).sig" } catch { null })
+        $sig != null and (common gpg-verified $gnupg_home $sums $sig)
     })
-    rm --recursive --force $dir
-
-    if not ($result.stderr | str contains "Good signature") {
+    if not $verified {
         print --stderr $"> Could not verify signature for Terraform ($version), skipping"
         return null
     }
-    $fetched.sums | decode utf-8
-}
-
-def parse-platform-shas []: string -> record {
-    lines
+    $sums
+    | decode utf-8
+    | lines
     | where {|line| ($line | str trim) != "" }
     | parse --regex '^(?<sha256>\S+)\s+terraform_[0-9.]+_(?<platform>.+)\.zip$'
     | reduce --fold {} {|row, acc| $acc | upsert $row.platform $row.sha256 }
 }
 
-def main [] {
-    let file = ([(mirror repo-root) terraform build_defs versions.build_defs] | path join)
-    let existing = (mirror load-existing $file TERRAFORM_VERSIONS)
-    print --stderr $"($existing | columns | length) versions already mirrored"
-
-    let gnupg_home = (mktemp --directory)
-    let key_id = (import-hashicorp-key $gnupg_home)
-
-    let versions = (list-terraform-versions | where {|v| $v not-in ($existing | columns) })
-    print --stderr $"Found ($versions | length) Terraform 1.x release\(s\) not mirrored yet"
-
-    let new_entries = ($versions | reduce --fold {} {|version, acc|
-        print --stderr $"Processing Terraform ($version)..."
-        let sums = (fetch-verified-sums $version $key_id $gnupg_home)
-        if $sums == null { $acc } else { $acc | insert $version ($sums | parse-platform-shas) }
-    })
-    rm --recursive --force $gnupg_home
-
-    mirror write-mirror $file TERRAFORM_VERSIONS [
-        "GENERATED by `cd .github && plz run //scripts/mirrors:terraform` - see"
-        ".github/scripts/mirrors/terraform.nu."
-        ""
-        "Terraform 1.x release checksums, from releases.hashicorp.com, GPG-verified"
-        $"against HashiCorp's published signature for each release \(key ($key_id)\):"
-        "the terraform plugin's default hashes for a version it isn't given any for."
-    ] ($new_entries | merge $existing)
+export def mirror []: nothing -> record {
+    {
+        name: "Terraform"
+        file: [terraform build_defs versions.build_defs]
+        variable: TERRAFORM_VERSIONS
+        description: {|ctx| [
+            "Terraform 1.x release checksums, from releases.hashicorp.com, GPG-verified"
+            $"against HashiCorp's published signature for each release \(key ($ctx.key_ids | str join ', ')\):"
+            "the terraform plugin's default hashes for a version it isn't given any for."
+        ] }
+        setup: {|scratch|
+            let gnupg_home = ($scratch | path join gnupg)
+            {gnupg_home: $gnupg_home, key_ids: (import-hashicorp-keys $gnupg_home)}
+        }
+        versions: {|ctx, known|
+            # Newest first, matching the page's own listing order.
+            common fetch $"($HASHICORP_RELEASES_BASE_URL)/terraform"
+            | decode utf-8
+            | parse --regex 'href="/terraform/(?<version>[^"]+)/"'
+            | get version
+            | where {|v| $v =~ '^1\.[0-9]+\.[0-9]+$' }
+        }
+        checksums: {|ctx, version| checksums $version $ctx.key_ids $ctx.gnupg_home }
+    }
 }

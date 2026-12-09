@@ -1,7 +1,7 @@
 name: Nightly
 
 # Refreshes every plugin's checksum mirrors (its generated
-# `build_defs/*versions.build_defs` - see .github/scripts/mirrors/ and each
+# `build_defs/*versions.build_defs` - see .github/scripts/mirror.nu and each
 # plugin's README's Checksum mirror section), so newly released tool versions
 # work without explicit hashes.
 #
@@ -69,13 +69,8 @@ jobs:
           # the runner's IP.
           GITHUB_TOKEN: ${{ github.token }}
           MIRRORS: ${{ matrix.mirrors }}
-        run: |
-          set -euo pipefail
-          for mirror in $MIRRORS; do
-            echo "::group::${mirror}"
-            plz run "//scripts/mirrors:${mirror}"
-            echo "::endgroup::"
-          done
+        # MIRRORS is deliberately unquoted - one argument per mirror.
+        run: plz run //scripts:mirror -- $MIRRORS
 
       # Handed to the pull-request job below as a patch - only if there's
       # anything in it.
@@ -171,8 +166,8 @@ jobs:
           title: ${{ steps.bump.outputs.title }}
           commit-message: ${{ steps.bump.outputs.title }}
           body: |
-            Newly published tool versions, from the checksum mirror scripts
-            (`cd .github && plz run //scripts/mirrors:<tool>`), for:
+            Newly published tool versions, from the checksum mirrors
+            (`cd .github && plz run //scripts:mirror`), for:
 
             ${{ steps.bump.outputs.plugins }}
 

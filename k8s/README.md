@@ -103,7 +103,7 @@ $ plz run //:kubectl -- apply -R -f plz-out/gen/manifests/
 | `Kubectl`          | `//third_party/k8s:kubectl`    | The `kubectl` executable. |
 | `KubectlVersion`   | `1.37.1`                       | The version the default `Kubectl` downloads. |
 
-Every release's checksums are in the plugin's mirrors, `build_defs/{kustomize,helm,kubectl}_versions.build_defs` - Helm's verified against its GPG-signed checksums, kubectl's against its cosign signatures. See [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts/mirrors:<kustomize|helm|kubectl>`).
+Every release's checksums are in the plugin's mirrors, `build_defs/{kustomize,helm,kubectl}_versions.build_defs` - Helm's verified against its GPG-signed checksums, kubectl's against its cosign signatures. See [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- <kustomize|helm|kubectl>`).
 
 ## Testing
 

@@ -57,7 +57,7 @@ $ plz build //:architecture_svg
 | `ToolVersion`   | `1.2026.8`                          | The PlantUML version the default `Jar` downloads. |
 | `DefaultFormat` | `svg`                               | The default `format` for `plantuml_diagram`. |
 
-Every PlantUML release's jar checksum is in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts/mirrors:plantuml`).
+Every PlantUML release's jar checksum is in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- plantuml`).
 
 The diagram is written to stdout, so the JVM runs with its own logging sent to stderr and its shared performance-data file turned off - otherwise its warnings (e.g. when several renders run at once) would end up in the output.
 
