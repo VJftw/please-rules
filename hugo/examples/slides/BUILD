@@ -40,10 +40,10 @@ gentest(
         "test -f $p/reveal/theme/white.css",
         "test -f $p/diagrams/architecture.svg",
         "test -f $p/diagrams/build.svg",
-        "test -f $p/diagrams/publish.svg",
+        "test -f $p/diagrams/payments.svg",
         "test $(grep -o '<section>' $p/talks/intro/index.html | wc -l) -eq 4",
         "grep -q 'src=\"/diagrams/architecture.svg\"' $p/talks/intro/index.html",
         "grep -q 'src=\"/diagrams/build.svg\"' $p/talks/intro/index.html",
-        "grep -q 'src=\"/diagrams/publish.svg\"' $p/talks/intro/index.html",
+        "grep -q 'src=\"/diagrams/payments.svg\"' $p/talks/intro/index.html",
     ]),
 )

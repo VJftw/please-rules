@@ -14,6 +14,9 @@ filegroup(
         d2_diagram(
             name = splitext(src)[0],
             src = src,
+            # The diagrams' own `d2-config` asks for TALA (built into D2), but
+            # --layout - which d2_diagram always passes - overrides it.
+            layout = "tala",
         )
         for src in glob(["*.d2"])
     ],
