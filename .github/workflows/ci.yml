@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: [nushell, plantuml, opa, hugo, k8s, terraform]
+        plugin: [nushell, plantuml, d2, opa, hugo, k8s, terraform]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

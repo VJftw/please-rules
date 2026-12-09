@@ -1,0 +1,35 @@
+[Please]
+Version = >=17.0.0
+
+; Define the Plugin configuration options.
+[PluginDefinition]
+Name = d2
+Description = "A Please plugin for rendering D2 diagrams."
+BuildDefsDir = "build_defs"
+
+[PluginConfig "tool"]
+ConfigKey = Tool
+DefaultValue = "//third_party/d2:d2"
+Inherit = true
+Help = "The d2 executable, as a Please target or a command on the host's PATH. Leaving this as the default and setting ToolVersion downloads that version of D2 from GitHub Releases."
+
+[PluginConfig "tool_version"]
+ConfigKey = ToolVersion
+DefaultValue = "0.11.0"
+Inherit = true
+Help = "The D2 version to download when Tool is left as its default. See https://github.com/d2lang/d2/releases for available versions."
+
+[PluginConfig "default_format"]
+ConfigKey = DefaultFormat
+DefaultValue = "svg"
+Help = "The default output format for d2_diagram. One of svg, png, pdf, pptx, gif, txt."
+
+[PluginConfig "default_layout"]
+ConfigKey = DefaultLayout
+DefaultValue = "dagre"
+Help = "The default layout engine for d2_diagram, e.g. dagre or elk."
+
+[PluginConfig "default_theme"]
+ConfigKey = DefaultTheme
+DefaultValue = "0"
+Help = "The default theme for d2_diagram, as an ID or name - see `d2 themes`."
