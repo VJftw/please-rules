@@ -81,7 +81,9 @@ jobs:
         run: plz run //scripts:mirror -- $MIRRORS
 
       # Handed to the pull-request job below as a patch - only if there's
-      # anything in it.
+      # anything in it. Includes any tracked file outside the plugin's own
+      # directory that a version pin moved (e.g. the nushell mirror's pin on
+      # terraform/third_party/nushell/BUILD).
       - name: Save ${{ matrix.plugin }}'s changes
         id: diff
         env:
@@ -89,11 +91,12 @@ jobs:
         run: |
           set -euo pipefail
           git add -- "$PLUGIN"
-          if git diff --cached --quiet -- "$PLUGIN"; then
+          git add --update
+          if git diff --cached --quiet; then
             echo "${PLUGIN}: mirrors are up to date"
           else
-            git diff --cached --stat -- "$PLUGIN"
-            git diff --cached --binary -- "$PLUGIN" >"$RUNNER_TEMP/${PLUGIN}.patch"
+            git diff --cached --stat
+            git diff --cached --binary >"$RUNNER_TEMP/${PLUGIN}.patch"
             echo "changed=true" >>"$GITHUB_OUTPUT"
           fi
 
