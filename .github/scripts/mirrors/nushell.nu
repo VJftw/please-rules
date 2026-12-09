@@ -40,12 +40,32 @@ def checksums [version: string]: nothing -> any {
     }
 }
 
+# Updates the per-platform sha256s in terraform/third_party/nushell/BUILD's
+# `_PLATFORMS` (`"<platform>": ["<triple>", "<sha256>"]`) to `shas`.
+def terraform-hashes [content: string, shas: record]: nothing -> string {
+    $content | lines | each {|line|
+        let m = ($line | parse --regex '^(?<head>\s*"(?<platform>[a-z0-9_]+)": \["[^"]+", ")[0-9a-f]{64}(?<tail>"\],.*)$')
+        if ($m | is-empty) { return $line }
+        let digest = ($shas | get --optional $m.0.platform)
+        if $digest == null { error make {msg: $"Nushell: no ($m.0.platform) checksum to write to terraform/third_party/nushell/BUILD"} }
+        $m.0.head + $digest + $m.0.tail
+    } | str join "\n" | $in + "\n"
+}
+
 export def mirror []: nothing -> record {
     {
         name: "Nushell"
         file: [nushell build_defs versions.build_defs]
         variable: NUSHELL_VERSIONS
-        default: (common plzconfig-default nushell tool_version)
+        pins: [
+            (common plzconfig-default nushell tool_version)
+            # The nu the terraform plugin downloads for itself, with its hashes.
+            {
+                file: [terraform third_party nushell BUILD]
+                pattern: '(\n_VERSION = ")([^"]+)(")'
+                rewrite: {|content, shas| terraform-hashes $content $shas }
+            }
+        ]
         description: {|ctx| [
             "Nushell release checksums, from Nushell's own GitHub release SHA256SUMS"
             "files: nushell_tool's default hashes for a version it isn't given"

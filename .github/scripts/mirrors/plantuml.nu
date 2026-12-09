@@ -17,7 +17,7 @@ export def mirror []: nothing -> record {
         name: "PlantUML"
         file: [plantuml build_defs versions.build_defs]
         variable: PLANTUML_VERSIONS
-        default: (common plzconfig-default plantuml tool_version)
+        pins: [(common plzconfig-default plantuml tool_version)]
         # Only PlantUML's current 1.x.y versioning - not its old single-number
         # versions (e.g. 8059), which would otherwise sort above them.
         newest: {|versions| common newest-version ($versions | where {|v| $v starts-with "1." }) }

@@ -26,17 +26,26 @@
 #                {platform: sha256} record (or a single sha256, for a tool
 #                with one download per version), or null if there are none
 #                that could be verified.
-#   default:     (optional) where the plugin sets the version of the tool it
-#                downloads by default, which is kept at the newest mirrored
-#                version: {file: [...path components], pattern: regex}, where
-#                `pattern` matches exactly once in `file`, with three
+#   pins:        (optional) the places that set a version of the tool which
+#                is kept at the newest mirrored version - e.g. the plugin's
+#                default version (see `plzconfig-default`): a list of
+#                {file: [...path components], pattern: regex}, where
+#                `pattern` matches at least once in `file`, with three
 #                groups - the text before the version, the version, and the
-#                text after it. See `plzconfig-default`.
+#                text after it. Every match is updated. A pin can also have
+#                `rewrite: {|content, checksums| ...}`, which gets the file's
+#                content after that and the newest version's checksums, and
+#                returns the content to write - e.g. to update hashes written
+#                alongside the version.
 #   newest:      (optional) {|versions| ...} - the newest of the mirrored
-#                `versions`, for `default`. Defaults to `newest-version`.
+#                `versions`, for `pins`. Defaults to `newest-version`.
 #
 # Everything else - which versions to look up, merging them in, `--all`'s
-# report, writing the file and updating the default - is `refresh`, below.
+# report, writing the file and updating the pins - is `refresh`, below.
+#
+# With $MIRROR_SUMMARY set, `refresh` also appends a Markdown list of what
+# it changed (versions newly mirrored, pins moved) to that file - e.g. for
+# the nightly workflow's pull request description.
 #
 # Incremental: versions already in the existing file are carried over as-is,
 # never re-fetched or re-verified - only releases published since the last
@@ -281,15 +290,30 @@ export def refresh [
     let entries = (merge-entries $existing $result.ok.fetched)
     write-mirror $file $tool.variable $header $entries
 
-    if $tool.default? != null and not ($entries | is-empty) {
+    let added = ($result.ok.fetched | columns | where {|v| $v not-in $mirrored })
+    mut summary = if ($added | is-empty) { [] } else { [$"- ($tool.name): mirrored ($added | str join ', ')"] }
+
+    let pins = ($tool.pins? | default [])
+    if not ($pins | is-empty) and not ($entries | is-empty) {
         let versions = ($entries | columns)
         let newest = if $tool.newest? == null { newest-version $versions } else { do $tool.newest $versions }
-        set-default $tool.name $tool.default $newest
+        for pin in $pins {
+            let moved = (set-pin $tool.name $pin $newest ($entries | get $newest))
+            if $moved != null {
+                $summary = ($summary | append $moved)
+            }
+        }
+    }
+
+    let summary_file = ($env.MIRROR_SUMMARY? | default "")
+    if $summary_file != "" and not ($summary | is-empty) {
+        ($summary | str join "\n") + "\n" | save --append --raw $summary_file
     }
 }
 
-# A `default` for a tool whose version is set by `option`'s DefaultValue in
-# `plugin`'s .plzconfig (e.g. `plzconfig-default opa tool_version`).
+# A pin for a plugin's default version of a tool, set by `option`'s
+# DefaultValue in `plugin`'s .plzconfig (e.g. `plzconfig-default opa
+# tool_version`).
 export def plzconfig-default [plugin: string, option: string]: nothing -> record {
     {
         file: [$plugin .plzconfig]
@@ -309,17 +333,22 @@ export def newest-version [versions: list<string>]: nothing -> string {
     | last
 }
 
-# Sets the version in `default` (see the top of this file) to `version`.
-def set-default [name: string, default: record, version: string]: nothing -> nothing {
-    let file = ([(repo-root)] | append $default.file | path join)
+# Sets every version `pin` (see the top of this file) matches to `version` -
+# returning a line saying what it moved, or null if it was already there.
+def set-pin [name: string, pin: record, version: string, checksums: any]: nothing -> any {
+    let relative = ($pin.file | path join)
+    let file = ([(repo-root)] | append $pin.file | path join)
     let content = (open --raw $file)
-    let matches = ($content | parse --regex $default.pattern)
-    if ($matches | length) != 1 {
-        error make {msg: $"($name): expected its default version's pattern to match once in ($file), not ($matches | length) times"}
+    let current = ($content | parse --regex $pin.pattern | each {|m| $m | values | get 1 } | uniq)
+    if ($current | is-empty) {
+        error make {msg: $"($name): expected its version pin's pattern to match in ($file)"}
     }
-    let current = ($matches.0 | values | get 1)
-    if $current != $version {
-        $content | str replace --regex $default.pattern ("${1}" + $version + "${3}") | save --force --raw $file
-        print --stderr $"($name): default version ($current) -> ($version), in ($file)"
+    if $current == [$version] {
+        return null
     }
+    let updated = ($content | str replace --all --regex $pin.pattern ("${1}" + $version + "${3}"))
+    let rewritten = if $pin.rewrite? == null { $updated } else { do $pin.rewrite $updated $checksums }
+    $rewritten | save --force --raw $file
+    print --stderr $"($name): ($current | str join ', ') -> ($version), in ($relative)"
+    $"- ($name): ($current | str join ', ') → ($version) in `($relative)`"
 }
