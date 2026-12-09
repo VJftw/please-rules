@@ -12,14 +12,20 @@ nu_genrule(
     name = "greeting",
     src = "greeting.nu",
     outs = ["greeting.txt"],
-    args = ["BUILD", "$OUTS"],
+    args = [
+        "BUILD",
+        "$OUTS",
+    ],
     deps = ["//lib:shout"],
 )
 
 nu_test(
     name = "hello_test",
     src = "hello_test.nu",
-    args = ["VJ"],
+    args = [
+        "VJ",
+        CONFIG.NUSHELL.TOOL_VERSION,
+    ],
     data = [
         "name.txt",
         ":greeting",
@@ -34,7 +40,10 @@ nu_test(
 nu_test(
     name = "hello_sandboxed_test",
     src = "hello_test.nu",
-    args = ["VJ"],
+    args = [
+        "VJ",
+        CONFIG.NUSHELL.TOOL_VERSION,
+    ],
     data = [
         "name.txt",
         ":greeting",

@@ -45,6 +45,7 @@ export def mirror []: nothing -> record {
         name: "Nushell"
         file: [nushell build_defs versions.build_defs]
         variable: NUSHELL_VERSIONS
+        default: (common plzconfig-default nushell tool_version)
         description: {|ctx| [
             "Nushell release checksums, from Nushell's own GitHub release SHA256SUMS"
             "files: nushell_tool's default hashes for a version it isn't given"

@@ -97,13 +97,13 @@ $ plz run //:kubectl -- apply -R -f plz-out/gen/manifests/
 | Key                | Default                        | Description |
 | ------------------ | ------------------------------ | ----------- |
 | `Kustomize`        | `//third_party/k8s:kustomize`  | The `kustomize` executable: a build target, or a command on the host's PATH. |
-| `KustomizeVersion` | `5.8.1`                        | The version the default `Kustomize` downloads. |
+| `KustomizeVersion` | newest mirrored                | The version the default `Kustomize` downloads. |
 | `Helm`             | `//third_party/k8s:helm`       | The `helm` executable. |
-| `HelmVersion`      | `3.22.0`                       | The version the default `Helm` downloads. |
+| `HelmVersion`      | newest mirrored                | The version the default `Helm` downloads. |
 | `Kubectl`          | `//third_party/k8s:kubectl`    | The `kubectl` executable. |
-| `KubectlVersion`   | `1.37.1`                       | The version the default `Kubectl` downloads. |
+| `KubectlVersion`   | newest mirrored                | The version the default `Kubectl` downloads. |
 
-Every release's checksums are in the plugin's mirrors, `build_defs/{kustomize,helm,kubectl}_versions.build_defs` - Helm's verified against its GPG-signed checksums, kubectl's against its cosign signatures. See [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- <kustomize|helm|kubectl>`).
+Every release's checksums are in the plugin's mirrors, `build_defs/{kustomize,helm,kubectl}_versions.build_defs` - Helm's verified against its GPG-signed checksums, kubectl's against its cosign signatures. See [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- <kustomize|helm|kubectl>`). Each default version is the newest release in the mirror, and moves to each new release as it's mirrored - set it yourself to stay on a version.
 
 ## Testing
 

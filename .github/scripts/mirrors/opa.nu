@@ -35,6 +35,7 @@ export def mirror []: nothing -> record {
         name: "OPA"
         file: [opa build_defs versions.build_defs]
         variable: OPA_VERSIONS
+        default: (common plzconfig-default opa tool_version)
         description: {|ctx| [
             $"OPA ($MAJOR).x release checksums, from OPA's own GitHub release .sha256 files:"
             "opa_tool's default hashes for a version it isn't given `hashes` for."

@@ -100,9 +100,9 @@ Paths are relative to the repository root, for source files and other rules' out
 | Key           | Default                          | Description |
 | ------------- | -------------------------------- | ----------- |
 | `Tool`        | `//third_party/nushell:nu\|nu`   | The `nu` executable: a build target (with an optional `\|entry_point`), or a command on the host's PATH. |
-| `ToolVersion` | `0.116.0`                        | The Nushell version the default `Tool` downloads. |
+| `ToolVersion` | newest mirrored                  | The Nushell version the default `Tool` downloads. |
 
-Every Nushell release's checksums are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- nushell`).
+Every Nushell release's checksums are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- nushell`). The default version is the newest release in the mirror, and moves to each new release as it's mirrored - set it yourself to stay on a version.
 
 If `Tool` is a command on the host, note that Please runs tests with its own `[Build] Path`, so `nu` must be on that path for `nu_test` to find it.
 

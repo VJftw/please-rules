@@ -54,6 +54,7 @@ export def mirror []: nothing -> record {
         name: "D2"
         file: [d2 build_defs versions.build_defs]
         variable: D2_VERSIONS
+        default: (common plzconfig-default d2 tool_version)
         description: {|ctx| [
             "D2 release checksums, from D2's own combined SHA256SUMS release asset"
             $"\(published since ($MIN_VERSION | str join '.')): d2_tool's default hashes for a version it"
