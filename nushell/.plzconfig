@@ -15,6 +15,6 @@ Help = "The nu executable, as a Please target (optionally with an |entry_point) 
 
 [PluginConfig "tool_version"]
 ConfigKey = ToolVersion
-DefaultValue = "0.116.0"
+DefaultValue = "0.117.0"
 Inherit = true
 Help = "The Nushell version to download when Tool is left as its default. See https://github.com/nushell/nushell/releases for available versions."

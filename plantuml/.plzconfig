@@ -21,7 +21,7 @@ Help = "The PlantUML jar, as a Please target or a path on the host. Leaving this
 
 [PluginConfig "tool_version"]
 ConfigKey = ToolVersion
-DefaultValue = "1.2026.8"
+DefaultValue = "1.2026.10"
 Inherit = true
 Help = "The PlantUML version to download when Jar is left as its default. See https://repo1.maven.org/maven2/net/sourceforge/plantuml/plantuml/ for available versions."
 
