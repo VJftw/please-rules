@@ -15,6 +15,6 @@ Help = "The opa executable, as a Please target or a command on the host's PATH. 
 
 [PluginConfig "tool_version"]
 ConfigKey = ToolVersion
-DefaultValue = "1.20.2"
+DefaultValue = "1.23.2"
 Inherit = true
 Help = "The OPA version to download when Tool is left as its default. See https://github.com/open-policy-agent/opa/releases for available versions."

@@ -1,13 +1,13 @@
 # The default value of the plugin's `Nushell` config: the nu its build actions
 # and runners (scripts/*.nu) run with - downloaded here, rather than needing
 # the nushell plugin too.
-_VERSION = "0.116.0"
+_VERSION = "0.117.0"
 
 _PLATFORMS = {
-    "linux_amd64": ["x86_64-unknown-linux-musl", "7b91aeef575080f4b90405ba4512f4ccd0c21a6fbcd99f18bde3272c75213f00"],
-    "linux_arm64": ["aarch64-unknown-linux-musl", "bc3503d0588caa7c2835d61337825152141c748c126817739cb86519c593416e"],
-    "darwin_amd64": ["x86_64-apple-darwin", "c03c8cc16e7a1d616d0dd5992b114ae28d84b622e00b43905118147cc0bccdaf"],
-    "darwin_arm64": ["aarch64-apple-darwin", "8d3169054b0e8f04b60b38ac1673acf61cbf66c6d8073ebc732d5bc108b3add6"],
+    "linux_amd64": ["x86_64-unknown-linux-musl", "2b808786d44af41170a29f8b9a15b5113bb6ea5dda9221098eca932f8a149924"],
+    "linux_arm64": ["aarch64-unknown-linux-musl", "19966b94ae19f52e2cf0402cb99844ddfa06e2361cf6c77b1b2e29abd17e9188"],
+    "darwin_amd64": ["x86_64-apple-darwin", "f44a99227d1fd19d7da9b4a60adbe32bf45700dc25f1a3cb08e4979dee0c1b2f"],
+    "darwin_arm64": ["aarch64-apple-darwin", "1d0e642ef3bff22113a82749a0fa24a0126f4fea0db46a5909e56e94a4b57527"],
 }
 
 _platform = f"{CONFIG.OS}_{CONFIG.ARCH}"

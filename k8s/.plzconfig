@@ -15,7 +15,7 @@ Help = "The kustomize executable, as a Please target or a command on the host's 
 
 [PluginConfig "kustomize_version"]
 ConfigKey = KustomizeVersion
-DefaultValue = "5.8.1"
+DefaultValue = "5.8.3"
 Inherit = true
 Help = "The kustomize version to download when Kustomize is left as its default."
 
@@ -27,7 +27,7 @@ Help = "The helm executable, as a Please target or a command on the host's PATH.
 
 [PluginConfig "helm_version"]
 ConfigKey = HelmVersion
-DefaultValue = "3.22.0"
+DefaultValue = "3.22.2"
 Inherit = true
 Help = "The helm version to download when Helm is left as its default."
 
@@ -39,6 +39,6 @@ Help = "The kubectl executable, as a Please target or a command on the host's PA
 
 [PluginConfig "kubectl_version"]
 ConfigKey = KubectlVersion
-DefaultValue = "1.37.1"
+DefaultValue = "1.37.4"
 Inherit = true
 Help = "The kubectl version to download when Kubectl is left as its default."
