@@ -6,9 +6,16 @@ subrepo(
     plugin = True,
 )
 
-# The plantuml plugin, for the slides example - also from this checkout.
+# The plantuml and d2 plugins, for the slides example's diagrams - also from
+# this checkout.
 subrepo(
     name = "plantuml",
     path = "../../plantuml",
+    plugin = True,
+)
+
+subrepo(
+    name = "d2",
+    path = "../../d2",
     plugin = True,
 )

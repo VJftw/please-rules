@@ -81,7 +81,7 @@ hugo_site(
     config = "hugo.toml",
     srcs = glob(["content/**", "layouts/**"]) + [
         ":revealjs",
-        "//slides/diagrams",  # plantuml_diagram outputs
+        "//slides/diagrams",  # plantuml_diagram and d2_diagram outputs
     ],
 )
 ```
@@ -90,8 +90,8 @@ An output that isn't already in one of Hugo's own directories can be served
 from anywhere with a [module mount](https://gohugo.io/configuration/module/#mounts)
 in `hugo.toml`.
 `examples/slides/` is a complete example: reveal.js slide decks written in
-Markdown (each `---` starts a new slide), with [plantuml](../plantuml)
-diagrams.
+Markdown (each `---` starts a new slide), with [plantuml](../plantuml) and
+[d2](../d2) diagrams.
 
 ## Configuration
 
@@ -106,8 +106,8 @@ The `extended` build's checksums for every Hugo release are in the plugin's mirr
 ## Testing
 
 [`examples/`](./examples) is a separate Please repository that consumes this plugin from this checkout via `subrepo(name = "hugo", path = "..", plugin = True)`. `site/` renders a small site and checks its pages. `slides/` is a site
-of reveal.js decks with PlantUML diagrams (see above), loading the plantuml
-plugin from this checkout too:
+of reveal.js decks with PlantUML and D2 diagrams (see above), loading the
+plantuml and d2 plugins from this checkout too:
 
 ```console
 $ cd examples && plz test //...

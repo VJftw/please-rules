@@ -29,7 +29,7 @@ hugo_site(
     config = "hugo.toml",
 )
 
-# Checks the deck has its three slides, with both diagrams and reveal.js.
+# Checks the deck has its four slides, with every diagram and reveal.js.
 gentest(
     name = "public_test",
     data = [":public"],
@@ -40,8 +40,10 @@ gentest(
         "test -f $p/reveal/theme/white.css",
         "test -f $p/diagrams/architecture.svg",
         "test -f $p/diagrams/build.svg",
-        "test $(grep -o '<section>' $p/talks/intro/index.html | wc -l) -eq 3",
+        "test -f $p/diagrams/publish.svg",
+        "test $(grep -o '<section>' $p/talks/intro/index.html | wc -l) -eq 4",
         "grep -q 'src=\"/diagrams/architecture.svg\"' $p/talks/intro/index.html",
         "grep -q 'src=\"/diagrams/build.svg\"' $p/talks/intro/index.html",
+        "grep -q 'src=\"/diagrams/publish.svg\"' $p/talks/intro/index.html",
     ]),
 )
