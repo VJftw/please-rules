@@ -69,7 +69,8 @@ please-rules/
   .github/              # itself a Please repository, for this repo's tooling:
     scripts/
       registry.nu       # versions, registry entries and release archives
-      mirrors/          # the checksum mirror scripts - see Checksum mirrors
+      mirror.nu         # refreshes the checksum mirrors - see Checksum mirrors
+      mirrors/          # each tool's mirror, and the driver they share
     actions/setup-please/  # installs a pinned Please, for the workflows
     workflows/
       ci.yml            # plz build/test on every plugin's examples/
@@ -110,13 +111,24 @@ The registry entry's hash can be computed before the archive is published becaus
 
 Each plugin verifies the tools it downloads against a generated checksum mirror - its `build_defs/*versions.build_defs`, covering every release of the tool (GPG-verified for Terraform and Helm, cosign-verified for kubectl, hashed from the downloads themselves for PlantUML) - so any version of a tool works without supplying hashes yourself.
 
-`.github/scripts/mirrors/` has a script per tool, each run with:
+`.github/scripts/mirror.nu` refreshes them - every one, or just the tools named:
 
 ```console
-$ cd .github && plz run //scripts/mirrors:<tool>
+$ cd .github && plz run //scripts:mirror
+$ cd .github && plz run //scripts:mirror -- terraform helm
 ```
 
-They're incremental - only releases published since the last refresh are looked up - and `.github/workflows/nightly.yml` runs them every night, opening (or updating) a `chore(<plugin>): update version mirrors` pull request per plugin with new versions, with the version bump and registry entry included. See that workflow's own comments for the GitHub App it can open them as, so CI runs on them.
+It's incremental - only releases published since the last refresh are looked up - and `.github/workflows/nightly.yml` runs it every night, opening (or updating) a single `chore: update version mirrors` pull request with any new versions, including each changed plugin's version bump and registry entry. See that workflow's own comments for the GitHub App it can open it as, so CI runs on it.
+
+With `--all`, every release is looked up and verified again rather than only new ones - e.g. after a tool rotates its signing key. Each entry is updated, any already-mirrored checksum that changed is reported (check why before committing it), and any version that can no longer be verified is kept as it was and listed. For kubectl and PlantUML, that means downloading every release, as their checksums come from the downloads themselves.
+
+```console
+$ cd .github && plz run //scripts:mirror -- --all terraform
+```
+
+### Adding a mirror
+
+Each tool's mirror is a module in `.github/scripts/mirrors/` exporting `mirror []`, which returns a record of what's specific to that tool: its name, generated file and variable, the header describing it, how to list its versions and how to get one version's verified checksums (plus, optionally, a setup step such as importing signing keys). The driver they share - `mirrors/common.nu` - does the rest, and documents that record in full. Add the module to the `tools` record in `mirror.nu`, and the tool to its plugin's entry in `nightly.yml`'s matrix.
 
 ## Adding a new plugin
 

@@ -61,7 +61,7 @@ $ cd site && plz run //site:public_hugo -- server
 | `ToolVersion` | `0.166.0`                 | The Hugo version the default `Tool` downloads. |
 | `ToolVariant` | `extended`                | Which build the default `Tool` downloads: `extended`, `hugo`, `extended_withdeploy` or `withdeploy`. |
 
-The `extended` build's checksums for every Hugo release are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts/mirrors:hugo`). Other variants are downloaded unverified unless you give `hugo_tool` `hashes`.
+The `extended` build's checksums for every Hugo release are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- hugo`). Other variants are downloaded unverified unless you give `hugo_tool` `hashes`.
 
 ## Testing
 

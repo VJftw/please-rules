@@ -194,7 +194,9 @@ The Terraform version is set per rule (`version`/`toolchain`), not here.
 
 ## Checksum mirror
 
-`build_defs/versions.build_defs` has the checksums of every Terraform release, verified against HashiCorp's GPG-signed `SHA256SUMS` - so any `version` works without hashes of your own, and the plugin defines a `///terraform//third_party/terraform:terraform_<version>` toolchain for each. See [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts/mirrors:terraform`).
+`build_defs/versions.build_defs` has the checksums of every Terraform release, verified against HashiCorp's GPG-signed `SHA256SUMS` - so any `version` works without hashes of your own, and the plugin defines a `///terraform//third_party/terraform:terraform_<version>` toolchain for each. See [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- terraform`).
+
+The mirror accepts a release signed by any key in HashiCorp's published key file, so it keeps working while a rotation lists the old and new keys together. To check every mirrored version again - e.g. after HashiCorp rotates its signing key - run `cd .github && plz run //scripts:mirror -- --all terraform` (see [Checksum mirrors](../README.md#checksum-mirrors)).
 
 ### OpenTofu and other forks
 

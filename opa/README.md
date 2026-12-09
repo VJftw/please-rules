@@ -78,7 +78,7 @@ A gate only fails on an *undefined* result, so its query must be undefined whene
 | `Tool`        | `//third_party/opa:opa` | The `opa` executable: a build target, or a command on the host's PATH. |
 | `ToolVersion` | `1.20.2`                | The OPA version the default `Tool` downloads. |
 
-Every OPA release's checksums are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts/mirrors:opa`).
+Every OPA release's checksums are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- opa`).
 
 ## Testing
 

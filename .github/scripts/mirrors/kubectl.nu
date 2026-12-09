@@ -1,20 +1,18 @@
-# Regenerates k8s/build_defs/kubectl_versions.build_defs: a mirror of kubectl
-# 1.x release checksums, used by kubectl_tool as the default hashes for a
-# version it isn't given `hashes` for.
+# kubectl's checksum mirror (k8s/build_defs/kubectl_versions.build_defs):
+# the default hashes kubectl_tool uses for a version it isn't given `hashes`
+# for.
 #
 # kubectl signs its release binaries via sigstore/cosign keyless signing (a
 # `.sig`/`.cert` pair alongside each binary), verified here (see
 # `verify-and-hash`) - which is over the *binary itself*, so verifying a
-# release means downloading it. Being incremental (see mirror.nu) keeps that
-# to just the releases published since the last refresh. A release without a
-# signature (older releases) falls back to the plain-HTTPS `<binary>.sha256`.
+# release means downloading it (and `--all` downloads every one). A release
+# without a signature (older releases) falls back to the plain-HTTPS
+# `<binary>.sha256`. See common.nu.
 #
 # Needs a real `cosign` binary on PATH - see
 # https://docs.sigstore.dev/system_config/installation/.
-#
-#   cd .github && plz run //scripts/mirrors:kubectl
 
-use scripts/mirrors/mirror.nu
+use scripts/mirrors/common.nu
 
 const DL_K8S_IO = "https://dl.k8s.io"
 const MAJOR = "1"
@@ -44,7 +42,7 @@ def kubectl-url [version: string, platform: string, suffix: string = ""]: nothin
 # Plain-HTTPS fallback for a version/platform with no signature to verify.
 def fetch-sha256 [version: string, platform: string]: nothing -> any {
     try {
-        mirror fetch (kubectl-url $version $platform ".sha256") | decode utf-8 | split words | first
+        common fetch (kubectl-url $version $platform ".sha256") | decode utf-8 | split words | first
     } catch {
         print --stderr $"> No sha256 for kubectl ($version) ($platform), skipping"
         null
@@ -57,14 +55,14 @@ def fetch-sha256 [version: string, platform: string]: nothing -> any {
 # entirely - never falls back to an unverified hash for something that
 # claimed to be signed but didn't check out).
 def verify-and-hash [version: string, platform: string]: nothing -> any {
-    let sig = (try { mirror fetch (kubectl-url $version $platform ".sig") } catch { null })
+    let sig = (try { common fetch (kubectl-url $version $platform ".sig") } catch { null })
     if $sig == null {
         return {unsigned: true}
     }
-    let cert = (mirror fetch (kubectl-url $version $platform ".cert"))
+    let cert = (common fetch (kubectl-url $version $platform ".cert"))
 
     print --stderr $"> Downloading kubectl ($version) ($platform) to verify..."
-    let binary = (mirror fetch (kubectl-url $version $platform))
+    let binary = (common fetch (kubectl-url $version $platform))
 
     let dir = (mktemp --directory)
     let bin_path = ($dir | path join kubectl)
@@ -92,40 +90,41 @@ def verify-and-hash [version: string, platform: string]: nothing -> any {
     $binary | hash sha256
 }
 
-def main [] {
-    let file = ([(mirror repo-root) k8s build_defs kubectl_versions.build_defs] | path join)
-    let existing = (mirror load-existing $file KUBECTL_VERSIONS)
-    print --stderr $"($existing | columns | length) versions already mirrored"
-
-    let versions = (mirror list-new-github-versions kubernetes/kubernetes ($existing | columns) {|releases|
-        $releases
-        | where {|r| not $r.prerelease }
-        | get tag_name
-        | parse --regex ('^v(?<version>' + $MAJOR + '\.[0-9]+\.[0-9]+)$')
-        | get version
-    })
-    print --stderr $"Found ($versions | length) kubectl ($MAJOR).x release\(s\) not mirrored yet"
-
-    let new_entries = ($versions | reduce --fold {} {|version, acc|
-        print --stderr $"Processing kubectl ($version)..."
-        let platform_shas = ($PLATFORMS | columns | reduce --fold {} {|platform, shas|
-            let verified = (verify-and-hash $version $platform)
-            let sha256 = if ($verified | describe | str starts-with "record") {
-                fetch-sha256 $version $platform
-            } else {
-                $verified
+export def mirror []: nothing -> record {
+    {
+        name: "kubectl"
+        file: [k8s build_defs kubectl_versions.build_defs]
+        variable: KUBECTL_VERSIONS
+        description: {|ctx| [
+            $"kubectl ($MAJOR).x release checksums - cosign-verified against Kubernetes' own"
+            "release identity for signed releases, plain-HTTPS-fetched for unsigned ones:"
+            "kubectl_tool's default hashes for a version it isn't given `hashes` for."
+        ] }
+        setup: {|scratch|
+            if (which cosign | is-empty) {
+                error make {msg: "cosign isn't on PATH - see https://docs.sigstore.dev/system_config/installation/"}
             }
-            if $sha256 == null { $shas } else { $shas | insert $platform $sha256 }
-        })
-        if ($platform_shas | is-empty) { $acc } else { $acc | insert $version $platform_shas }
-    })
-
-    mirror write-mirror $file KUBECTL_VERSIONS [
-        "GENERATED by `cd .github && plz run //scripts/mirrors:kubectl` - see"
-        ".github/scripts/mirrors/kubectl.nu."
-        ""
-        $"kubectl ($MAJOR).x release checksums - cosign-verified against Kubernetes' own"
-        "release identity for signed releases, plain-HTTPS-fetched for unsigned ones:"
-        "kubectl_tool's default hashes for a version it isn't given `hashes` for."
-    ] ($new_entries | merge $existing)
+            {}
+        }
+        versions: {|ctx, known|
+            common list-new-github-versions kubernetes/kubernetes $known {|releases|
+                $releases
+                | where {|r| not $r.prerelease }
+                | get tag_name
+                | parse --regex ('^v(?<version>' + $MAJOR + '\.[0-9]+\.[0-9]+)$')
+                | get version
+            }
+        }
+        checksums: {|ctx, version|
+            $PLATFORMS | columns | reduce --fold {} {|platform, shas|
+                let verified = (verify-and-hash $version $platform)
+                let sha256 = if ($verified | describe | str starts-with "record") {
+                    fetch-sha256 $version $platform
+                } else {
+                    $verified
+                }
+                if $sha256 == null { $shas } else { $shas | insert $platform $sha256 }
+            }
+        }
+    }
 }
