@@ -38,6 +38,8 @@ jobs:
             mirrors: nushell
           - plugin: plantuml
             mirrors: plantuml
+          - plugin: d2
+            mirrors: d2
           - plugin: opa
             mirrors: opa
           - plugin: hugo

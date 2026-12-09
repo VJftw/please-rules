@@ -15,6 +15,7 @@ Monorepo of [VJftw](https://github.com/VJftw)'s plugins for the [Please](https:/
 
 - [`nushell/`](nushell/) - Nushell scripts as binaries (`nu_binary`), tests (`nu_test`) and build actions (`nu_genrule`), with shared modules (`nu_library`).
 - [`plantuml/`](plantuml/) - PlantUML diagram rendering (`plantuml_diagram`, `plantuml_library`), with the PlantUML jar on a downloaded JDK.
+- [`d2/`](d2/) - D2 diagram rendering (`d2_diagram`, `d2_library`) and formatting checks (`d2_fmt_test`).
 - [`opa/`](opa/) - Open Policy Agent bundles (`opa_build`), build-time policy evaluation and gates (`opa_eval`) and policy tests (`opa_test`).
 - [`hugo/`](hugo/) - Hugo static sites (`hugo_site`), with a runnable `hugo` for local preview.
 - [`k8s/`](k8s/) - Kubernetes manifests from kustomize (`kustomize_build`) and Helm (`helm_template`), composable with each other and bundled (`k8s_manifests`), plus a runnable `kubectl` (`kubectl_binary`).
