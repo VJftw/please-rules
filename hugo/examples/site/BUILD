@@ -1,6 +1,6 @@
 subinclude("///hugo//build_defs:hugo")
 
-# `cd site && plz run //site:public_hugo -- server` for a local preview.
+# `plz run //site:public_hugo -- server` for a live-reloading local preview.
 hugo_site(
     name = "public",
     srcs = glob([

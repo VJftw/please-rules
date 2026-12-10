@@ -15,8 +15,8 @@ genrule(
     cmd = 'mkdir "$TMP_DIR/_extracted" && tar -xzf "$SRC" -C "$TMP_DIR/_extracted" package/dist && mv "$TMP_DIR/_extracted/package/dist" "$OUT"',
 )
 
-# `cd slides && plz run //slides:public_hugo -- server` for a local preview
-# (after `plz build //slides:all`, for the diagrams and reveal.js).
+# `plz run //slides:public_hugo -- server` for a live-reloading local preview,
+# with the diagrams and reveal.js built and copied in.
 hugo_site(
     name = "public",
     srcs = glob([

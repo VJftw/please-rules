@@ -43,14 +43,14 @@ hugo_site(
 
 ```console
 $ plz build //site:public                      # plz-out/gen/site/public/
-$ cd site && plz run //site:public_hugo -- server
+$ plz run //site:public_hugo -- server        # live-reloading preview
 ```
 
 ## Rules
 
 - **`hugo_site`**: renders the site into a directory, `<name>/` (or `out`), via `hugo --source <dir of config> --destination <out> --noBuildLock`. `srcs` must list every file the site needs (content, layouts, static, assets, data, i18n, archetypes, themes...). They're copied (dereferencing symlinks, which Hugo's walkers skip) into a scratch directory first. `base_url` (`--baseURL`), `environment` (`--environment`, default `production` - set explicitly, so an ambient `HUGO_ENVIRONMENT` can't change the output), `minify` (`--minify`) and `extra_args` are passed through.
 
-  It also defines **`<name>_hugo`**, which runs the plugin's `hugo` from wherever `plz run` is invoked - e.g. `hugo server` for a live-reloading preview, or any other one-off subcommand.
+  It also defines **`<name>_hugo`**, which runs the plugin's `hugo` against the same site - e.g. `plz run //site:public_hugo -- server` for a live-reloading preview, or any other one-off subcommand. It builds the site's other rules' outputs first, then stages the site in a temporary directory: the site's own top-level directories and config are symlinked to your source tree, so editing them live-reloads (and `hugo new` writes to your real files), and other rules' outputs - e.g. rendered diagrams - are copied in. A top-level directory that holds any of those outputs is copied as a whole instead, so its source files don't live-reload, and changed outputs need the runner run again.
 - **`hugo_tool`**: downloads Hugo for the host platform (Linux amd64/arm64, and macOS's universal `.pkg`, unpacked with `pkgutil`). Used for the default `Tool`, and can be used directly to provide your own - a different `version`/`variant`, your own `hashes`, or a `url_template` (with `{version}` and `{asset}` placeholders) for a mirror.
 
 ## Generated files and directories
