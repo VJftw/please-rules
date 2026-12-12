@@ -15,7 +15,7 @@ Help = "The hugo executable, as a Please target or a command on the host's PATH.
 
 [PluginConfig "tool_version"]
 ConfigKey = ToolVersion
-DefaultValue = "0.172.0"
+DefaultValue = "0.172.2"
 Inherit = true
 Help = "The Hugo version to download when Tool is left as its default. See https://github.com/gohugoio/hugo/releases for available versions."
 
