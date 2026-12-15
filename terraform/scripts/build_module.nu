@@ -50,6 +50,23 @@ def registry-entries [module_dir: string, key: string, dir: string]: nothing -> 
     } | flatten)
 }
 
+# Copies everything in directory `src` - hidden files included - into
+# `dest` (created if needed) as real files and directories, following
+# symlinks anywhere in it: the built-in `cp -r` would keep them as symlinks.
+def copy-contents [src: string, dest: string] {
+    let src = ($src | path expand)
+    mkdir $dest
+    for entry in (do { cd $src; glob --follow-symlinks "**/*" }) {
+        let target = ($dest | path join ($entry | path relative-to $src))
+        if ($entry | path expand | path type) == "dir" {
+            mkdir $target
+        } else {
+            mkdir ($target | path dirname)
+            cp $entry $target
+        }
+    }
+}
+
 def main [spec_path: string, out: string, terraform: string] {
     let spec = (open $spec_path | insert out $out)
     let tree = ($spec.out | path join tree)
@@ -59,18 +76,17 @@ def main [spec_path: string, out: string, terraform: string] {
     # symlinks Please staged the inputs as).
     for src in ($spec.srcs | each {|s| $s | split row " "} | flatten | where $it != "") {
         mkdir ($tree | path join ($src | path dirname))
-        ^cp -L $src ($tree | path join $src)
+        cp $src ($tree | path join $src)
     }
     for key in ($spec.deps | columns | sort) {
-        ^cp -RL $"($spec.deps | get $key)/tree/." $tree
+        copy-contents ($spec.deps | get $key | path join tree) $tree
     }
 
     # Registry modules, staged under this module's own directory.
     mut entries = []
     for key in ($spec.registry_modules | columns | sort) {
         for e in (registry-entries ($spec.registry_modules | get $key) $key ([$spec.own_relpath _registry_modules $key] | path join)) {
-            mkdir ($tree | path join $e.dir)
-            ^cp -RL $"($e.files)/." ($tree | path join $e.dir)
+            copy-contents $e.files ($tree | path join $e.dir)
             $entries = ($entries | append ($e | reject files))
         }
     }
@@ -107,7 +123,7 @@ def main [spec_path: string, out: string, terraform: string] {
     let scratch = (mktemp --directory --tmpdir-path /tmp plz-terraform.XXXXXX)
     try {
         let copy = ($scratch | path join tree)
-        ^cp -R $tree $copy
+        cp --recursive $tree $copy
         ^chmod -R u+w $copy
         let data_dir = ($scratch | path join data)
         mkdir ($data_dir | path join modules)
