@@ -274,7 +274,7 @@ def nu_genrule(name:str, src:str, outs:list, srcs:list=[], deps:list=[], args:li
         outs = outs,
         deps = deps,
         tools = [tool],
-        cmd = " ".join(['"$TOOL" --no-config-file --include-path "$TMP_DIR" "$SRCS_SRC"'] + args),
+        cmd = " ".join(['NU_LIB_DIRS="$TMP_DIR" "$TOOL" --no-config-file "$SRCS_SRC"'] + args),
         building_description = "Running...",
         visibility = visibility,
         labels = labels + ["nushell"],
