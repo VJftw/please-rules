@@ -7,8 +7,7 @@
 
 use scripts/mirrors/common.nu
 
-# Matches nushell_tool's own triples (plus Windows, which Please doesn't run
-# on, for completeness) - kept in sync by hand.
+# Matches nushell_tool's own triples - kept in sync by hand.
 const TRIPLES = {
     linux_amd64: "x86_64-unknown-linux-musl"
     linux_arm64: "aarch64-unknown-linux-musl"
@@ -40,14 +39,18 @@ def checksums [version: string]: nothing -> any {
     }
 }
 
-# Updates the per-platform sha256s in terraform/third_party/nushell/BUILD's
+# The plugins that download a nu of their own, for their build actions - in
+# <plugin>/third_party/nushell/BUILD.
+const OWN_NU_PLUGINS = [d2 hugo k8s opa plantuml terraform]
+
+# Updates the per-platform sha256s in a <plugin>/third_party/nushell/BUILD's
 # `_PLATFORMS` (`"<platform>": ["<triple>", "<sha256>"]`) to `shas`.
-def terraform-hashes [content: string, shas: record]: nothing -> string {
+def own-nu-hashes [content: string, shas: record]: nothing -> string {
     $content | lines | each {|line|
         let m = ($line | parse --regex '^(?<head>\s*"(?<platform>[a-z0-9_]+)": \["[^"]+", ")[0-9a-f]{64}(?<tail>"\],.*)$')
         if ($m | is-empty) { return $line }
         let digest = ($shas | get --optional $m.0.platform)
-        if $digest == null { error make {msg: $"Nushell: no ($m.0.platform) checksum to write to terraform/third_party/nushell/BUILD"} }
+        if $digest == null { error make {msg: $"Nushell: no ($m.0.platform) checksum to write to a third_party/nushell/BUILD"} }
         $m.0.head + $digest + $m.0.tail
     } | str join "\n" | $in + "\n"
 }
@@ -59,12 +62,12 @@ export def mirror []: nothing -> record {
         variable: NUSHELL_VERSIONS
         pins: [
             (common plzconfig-default nushell tool_version)
-            # The nu the terraform plugin downloads for itself, with its hashes.
-            {
-                file: [terraform third_party nushell BUILD]
+            # The nu each of those plugins downloads for itself, with its hashes.
+            ...($OWN_NU_PLUGINS | each {|plugin| {
+                file: [$plugin third_party nushell BUILD]
                 pattern: '(\n_VERSION = ")([^"]+)(")'
-                rewrite: {|content, shas| terraform-hashes $content $shas }
-            }
+                rewrite: {|content, shas| own-nu-hashes $content $shas }
+            } })
         ]
         description: {|ctx| [
             "Nushell release checksums, from Nushell's own GitHub release SHA256SUMS"

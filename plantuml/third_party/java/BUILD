@@ -25,15 +25,35 @@ _JDK_PLATFORMS = {
     "darwin_arm64": ("aarch64_mac", "61979887f7506a24a57439ff99adb8b3a7fc89977d9cfe3b8984f58a981b7b9d"),
 }
 
+# The java plugin's java_toolchain needs a POSIX shell, so on Windows, the
+# JDK's just extracted as-is.
+_JDK_WINDOWS_PLATFORMS = {
+    "windows_amd64": ("x64_windows", "00c847d804f4a78e9f04f2683faf14fed898535b177b7fc704486cb0284e9283"),
+}
+
 _jdk_platform = f"{CONFIG.OS}_{CONFIG.ARCH}"
+_jdk_tag = _JDK_VERSION.replace("_", "%2B")
 
 if _jdk_platform in _JDK_PLATFORMS:
-    _jdk_tag = _JDK_VERSION.replace("_", "%2B")
     _jdk_suffix, _jdk_hash = _JDK_PLATFORMS[_jdk_platform]
 
     java_toolchain(
         name = "toolchain",
         jdk_url = f"https://github.com/adoptium/temurin25-binaries/releases/download/jdk-{_jdk_tag}/OpenJDK25U-jdk_{_jdk_suffix}_hotspot_{_JDK_VERSION}.tar.gz",
         hashes = [f"sha256: {_jdk_hash}"],
+        visibility = ["PUBLIC"],
+    )
+
+if _jdk_platform in _JDK_WINDOWS_PLATFORMS:
+    _jdk_suffix, _jdk_hash = _JDK_WINDOWS_PLATFORMS[_jdk_platform]
+
+    remote_file(
+        name = "toolchain",
+        url = f"https://github.com/adoptium/temurin25-binaries/releases/download/jdk-{_jdk_tag}/OpenJDK25U-jdk_{_jdk_suffix}_hotspot_{_JDK_VERSION}.zip",
+        hashes = [f"sha256: {_jdk_hash}"],
+        extract = True,
+        strip_prefix = "jdk-" + _JDK_VERSION.replace("_", "+"),
+        binary = True,
+        entry_points = {"java": "bin/java.exe"},
         visibility = ["PUBLIC"],
     )

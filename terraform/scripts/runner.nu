@@ -27,7 +27,7 @@
 # fail loudly, not silently reach out to the network.
 def provider-cli-config [mirror_roots: list<string>]: nothing -> string {
     let blocks = ($mirror_roots | each {|root|
-        $"\n  filesystem_mirror {\n    path    = \"($root)\"\n    include = [\"*/*/*\"]\n  }"
+        $"\n  filesystem_mirror {\n    path    = \"($root | str replace --all '\' '/')\"\n    include = [\"*/*/*\"]\n  }"
     } | str join "\n")
     $"\ndisable_checkpoint = true\n\nprovider_installation {\n($blocks)\n  direct {\n    exclude = [\"*/*/*\"]\n  }\n}\n"
 }
@@ -50,26 +50,40 @@ def is-windows []: nothing -> bool {
     $nu.os-info.name == "windows"
 }
 
+# Makes everything in directory `dir` writable - copies of Please's
+# (read-only) outputs keep their mode, so they're read-only too.
+def make-writable [dir: string] {
+    if (is-windows) {
+        ^attrib -R ($dir | path join "*") /S /D
+    } else {
+        ^chmod -R u+w $dir
+    }
+}
+
+# Where to put Terraform's TMPDIR. Terraform talks to provider plugins over
+# Unix sockets there (except on Windows, where it uses TCP), whose paths
+# can't be longer than ~100 characters - which Please's own (deep) build,
+# test and run directories are likely to exceed - so it's /tmp itself.
+def short-tmp []: nothing -> string {
+    if (is-windows) { $env.TEMP } else { "/tmp" }
+}
+
 # Where a runtime file (a {rt, repo} pair from the config) is.
 def locate [root: string, mode: string, paths: record]: nothing -> string {
     let path = if $mode == "staged" { $paths.rt } else { $paths.repo }
     # Please can give a built file's path as an absolute one - relative to
     # the repository root instead, so it still resolves wherever it's staged.
-    let path = if ($path | str starts-with "/") and ($path | str contains "/plz-out/") {
+    let path = ($path | str replace --all '\' '/')
+    let path = if (is-absolute $path) and ($path | str contains "/plz-out/") {
         $"plz-out/($path | split row '/plz-out/' | skip 1 | str join '/plz-out/')"
     } else {
         $path
     }
-    if ($path | str starts-with "/") { $path } else { $root | path join $path }
+    if (is-absolute $path) { $path } else { $root | path join $path }
 }
 
-# A `bin/` directory in `scratch` where `tf_bin`'s own name runs it.
-def make-bin-dir [scratch: string, tf_bin: string]: nothing -> string {
-    let bin_dir = ($scratch | path join bin)
-    mkdir $bin_dir
-    let bin_name = ($tf_bin | path parse | get stem)
-    ^ln -sf $tf_bin ($bin_dir | path join $bin_name)
-    $bin_dir
+def is-absolute [path: string]: nothing -> bool {
+    $path =~ '^([A-Za-z]:)?[/\\]'
 }
 
 # Copies everything in directory `src` - hidden files included - into
@@ -103,7 +117,7 @@ def --wrapped main [root: string, mode: string, config_path: string, ...args] {
     let scratch = ($scratch_root | path join terraform $label_key)
     rm --recursive --force $scratch
     copy-contents $tree ($scratch | path join tree)
-    ^chmod -R u+w $scratch
+    make-writable $scratch
     let module_dir = ($scratch | path join tree $module.own_relpath)
 
     # The root's own env/env_labels - fixed config for it, so they win over
@@ -123,12 +137,10 @@ def --wrapped main [root: string, mode: string, config_path: string, ...args] {
         manifest $module.entries ($scratch | path join tree) | to json | save --force ($modules_dir | path join modules.json)
     }
 
-    # Terraform talks to provider plugins over Unix sockets in TMPDIR, whose
-    # paths can't be longer than ~100 characters - which Please's own (deep)
-    # test/run directories are likely to exceed. One per root (and checkout),
+    # Terraform's TMPDIR (see short-tmp): one per root (and checkout),
     # cleared on every run like the scratch directory - this hands off with
     # `exec`, so it can't clean up after itself.
-    let plugin_tmp = ($"/tmp/plz-terraform-(($scratch | hash md5) | str substring 0..11)")
+    let plugin_tmp = (short-tmp | path join $"plz-terraform-(($scratch | hash md5) | str substring 0..11)")
     rm --recursive --force $plugin_tmp
     mkdir $plugin_tmp
     $env.TMPDIR = $plugin_tmp
@@ -138,7 +150,9 @@ def --wrapped main [root: string, mode: string, config_path: string, ...args] {
     $env.TF_ROOT_NAME = $config.name
     $env.TF_ROOT_PACKAGE = $config.package
     $env.TF_VERSION = $config.version
-    $env.PATH = ($env.PATH | split row (char esep) | prepend (make-bin-dir $scratch $tf_bin))
+    # The toolchain's binary is in a directory of its own, so this is where
+    # its own name (`terraform`, `tofu`, ...) runs it.
+    $env.PATH = ($env.PATH | split row (char esep) | prepend ($tf_bin | path dirname))
     cd $module_dir
 
     if $config.script != null {

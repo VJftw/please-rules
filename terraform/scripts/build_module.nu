@@ -1,5 +1,9 @@
 # Builds a terraform_module's (or terraform_root's) module (a build action),
-# from the spec terraform.build_defs writes: stages its tree, works out the
+# from the JSON spec terraform.build_defs passes it:
+#
+#   build_module.nu <spec>
+#
+# into $OUT, validating it with $TOOLS_TERRAFORM: stages its tree, works out the
 # `.terraform/modules/modules.json` entries Terraform needs for it, and runs
 # `terraform init && terraform validate` against it. Its output directory:
 #
@@ -24,7 +28,7 @@
 # fail loudly, not silently reach out to the network.
 export def provider-cli-config [mirror_roots: list<string>]: nothing -> string {
     let blocks = ($mirror_roots | each {|root|
-        $"\n  filesystem_mirror {\n    path    = \"($root)\"\n    include = [\"*/*/*\"]\n  }"
+        $"\n  filesystem_mirror {\n    path    = \"($root | str replace --all '\' '/')\"\n    include = [\"*/*/*\"]\n  }"
     } | str join "\n")
     $"\ndisable_checkpoint = true\n\nprovider_installation {\n($blocks)\n  direct {\n    exclude = [\"*/*/*\"]\n  }\n}\n"
 }
@@ -67,8 +71,31 @@ def copy-contents [src: string, dest: string] {
     }
 }
 
-def main [spec_path: string, out: string, terraform: string] {
-    let spec = (open $spec_path | insert out $out)
+def is-windows []: nothing -> bool {
+    $nu.os-info.name == "windows"
+}
+
+# Makes everything in directory `dir` writable - copies of Please's
+# (read-only) outputs keep their mode, so they're read-only too.
+def make-writable [dir: string] {
+    if (is-windows) {
+        ^attrib -R ($dir | path join "*") /S /D
+    } else {
+        ^chmod -R u+w $dir
+    }
+}
+
+# Where to put Terraform's TMPDIR. Terraform talks to provider plugins over
+# Unix sockets there (except on Windows, where it uses TCP), whose paths
+# can't be longer than ~100 characters - which Please's own (deep) build,
+# test and run directories are likely to exceed - so it's /tmp itself.
+def short-tmp []: nothing -> string {
+    if (is-windows) { $env.TEMP } else { "/tmp" }
+}
+
+def main [spec: string] {
+    let spec = ($spec | from json | insert out $env.OUT)
+    let terraform = $env.TOOLS_TERRAFORM
     let tree = ($spec.out | path join tree)
     mkdir $tree
 
@@ -116,15 +143,13 @@ def main [spec_path: string, out: string, terraform: string] {
 
     # Validate a writable copy - `init` writes into the module directory
     # (e.g. .terraform.lock.hcl), and the output tree should stay exactly what
-    # was staged. TF_DATA_DIR is scratch space too. It's under /tmp because
-    # Terraform talks to provider plugins over Unix sockets in TMPDIR, whose
-    # paths can't be longer than ~100 characters - which Please's own (deep)
-    # build directory is likely to exceed.
-    let scratch = (mktemp --directory --tmpdir-path /tmp plz-terraform.XXXXXX)
+    # was staged. TF_DATA_DIR is scratch space too - and it's all in
+    # short-tmp, for Terraform's own TMPDIR.
+    let scratch = (mktemp --directory --tmpdir-path (short-tmp) plz-terraform.XXXXXX)
     try {
         let copy = ($scratch | path join tree)
         cp --recursive $tree $copy
-        ^chmod -R u+w $copy
+        make-writable $copy
         let data_dir = ($scratch | path join data)
         mkdir ($data_dir | path join modules)
         manifest $entries $copy | to json | save --force ($data_dir | path join modules modules.json)

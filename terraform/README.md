@@ -188,7 +188,7 @@ A module with registry modules beneath it, used through another module's `deps`,
 | ------------------ | ----------------------------- | ----------- |
 | `DefaultProviders` | (none)                        | Provider rules in every module's offline mirror. Repeatable. |
 | `DefaultScript`    | (none - the built-in script)  | An executable every `terraform_root` hands off to. See [Custom workflows](#custom-workflows). |
-| `Nushell`          | `//third_party/nushell:nu\|nu` | The `nu` the plugin's build steps and runner use. |
+| `Nushell`          | `//third_party/nushell:nu\|nu` | The `nu` the plugin's build steps and runner use - see [Windows](../README.md#windows). |
 
 The Terraform version is set per rule (`version`/`toolchain`), not here.
 
@@ -220,7 +220,7 @@ terraform_root(
 
 ## Supported platforms
 
-Linux and macOS, on amd64 and arm64. Windows isn't supported.
+Linux, macOS and Windows, on amd64 and arm64 - see [Windows](../README.md#windows). `terraform_root`'s launcher is a batch file on Windows.
 
 ## Testing
 
@@ -237,7 +237,7 @@ $ plz run //new -- plan
 - `VERSION` - the plugin's current version.
 - `build_defs/terraform.build_defs` - the rules above.
 - `build_defs/versions.build_defs` - the generated checksum mirror.
-- `scripts/` - the Nushell build steps (`build_module.nu`, `build_registry_module.nu`) and `plz run` runner (`runner.nu`).
+- `scripts/` - the Nushell build steps (`build_module.nu`, `build_registry_module.nu`, `tools.nu`), `plz run` runner (`runner.nu`) and the generator for its launcher (`launcher.nu`).
 - `third_party/terraform/BUILD` - a toolchain per mirrored Terraform release.
 - `third_party/nushell/BUILD` - the default `Nushell`.
 - `examples/` - an example repository, used for testing (see above).

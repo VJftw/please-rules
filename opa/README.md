@@ -77,6 +77,7 @@ A gate only fails on an *undefined* result, so its query must be undefined whene
 | ------------- | ----------------------- | ----------- |
 | `Tool`        | `//third_party/opa:opa` | The `opa` executable: a build target, or a command on the host's PATH. |
 | `ToolVersion` | newest mirrored         | The OPA version the default `Tool` downloads. |
+| `Nushell`     | `//third_party/nushell:nu\|nu` | The `nu` the plugin's build actions and tests run with - see [Windows](../README.md#windows). Defaults to a Nushell the plugin downloads itself. |
 
 Every OPA release's checksums are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- opa`). The default version is the newest release in the mirror, and moves to each new release as it's mirrored - set it yourself to stay on a version.
 
@@ -94,5 +95,7 @@ $ cd examples && plz test //...
 - `VERSION` - the plugin's current version.
 - `build_defs/opa.build_defs` - `opa_build`, `opa_eval`, `opa_test` and `opa_tool`.
 - `build_defs/versions.build_defs` - the generated checksum mirror.
+- `scripts/opa.nu` - the build actions and tests, run with `Nushell`.
+- `third_party/nushell/BUILD` - the default `Nushell`.
 - `third_party/opa/BUILD` - the default `Tool`: an `opa_tool` at `ToolVersion`.
 - `examples/` - an example repository, used for testing (see above).

@@ -24,3 +24,9 @@ ConfigKey = ToolVariant
 DefaultValue = "extended"
 Inherit = true
 Help = "Which Hugo release build to download when Tool is left as its default: extended (the default - adds the Sass/SCSS support most themes expect), hugo (the plain build), extended_withdeploy or withdeploy (which also bundle `hugo deploy`). Only extended is covered by the checksum mirror."
+
+[PluginConfig "nushell"]
+ConfigKey = Nushell
+DefaultValue = "//third_party/nushell:nu|nu"
+Inherit = true
+Help = "The nu executable the plugin's build actions and preview runner run with. Defaults to a Nushell build it downloads itself."

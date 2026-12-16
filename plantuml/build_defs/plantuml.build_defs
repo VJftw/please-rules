@@ -5,6 +5,11 @@
 # .github/scripts/mirrors/plantuml.nu.
 subinclude("//build_defs:versions")
 
+# The plugin's build action - see scripts/plantuml.nu. It's a single `nu
+# --no-config-file <script> <args...>` invocation, so it doesn't need a POSIX
+# shell.
+_SCRIPT = "///plantuml//scripts:plantuml"
+
 # PlantUML's `-t<format>` flag, mapped to the default output file extension.
 _FORMATS = {
     "svg": "svg",
@@ -29,6 +34,10 @@ _JVM_ARGS = [
     # default. See https://github.com/plantuml/plantuml/issues/1830.
     "--add-opens=java.desktop/com.sun.imageio.plugins.png=ALL-UNNAMED",
 ]
+
+
+def _shell_quote(arg:str) -> str:
+    return "'" + arg.replace("'", "'\\''") + "'"
 
 
 def plantuml_jar_hashes(version:str) -> list:
@@ -86,26 +95,20 @@ def plantuml_diagram(name:str, src:str, format:str=CONFIG.PLANTUML.DEFAULT_FORMA
         base = name if looks_like_build_label(src) else splitext(basename(src))[0]
         out = base + "." + _FORMATS[format]
 
-    jvm_args = " ".join(_JVM_ARGS)
-
-    # Rendering via stdin/stdout means the output doesn't depend on the name PlantUML would
-    # otherwise pick (from `src`, or from `@startuml <name>`), while running from `src`'s own
-    # directory keeps `!include` resolution the same as rendering the file directly.
-    cmd = " && ".join([
-        'cd "$(dirname "$SRC")"',
-        f'"$TOOLS_JAVA" {jvm_args} -jar "$TOOLS_JAR" -t{format} -charset UTF-8 -nbthread 1 -pipe < "$(basename "$SRC")" > "$OUT"',
-    ])
-
     return build_rule(
         name = name,
         srcs = [src],
         outs = [out],
         deps = deps,
         tools = {
+            "nu": [CONFIG.PLANTUML.NUSHELL],
+            "script": [_SCRIPT],
             "java": [CONFIG.PLANTUML.JAVA],
             "jar": [CONFIG.PLANTUML.JAR],
         },
-        cmd = cmd,
+        # Runs the plugin's script with its nu, which reads Please's own build
+        # variables ($SRCS, $OUT, $TOOLS_JAVA, ...) from its environment.
+        cmd = " ".join(['"$TOOLS_NU" --no-config-file "$TOOLS_SCRIPT" render', format] + [_shell_quote(arg) for arg in _JVM_ARGS]),
         building_description = "Rendering...",
         visibility = visibility,
         labels = labels + ["plantuml"],

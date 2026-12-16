@@ -1,4 +1,8 @@
-# Builds a terraform_registry_module's output directory (a build action):
+# Builds a terraform_registry_module's output directory, $OUT (a build
+# action), from the JSON spec terraform.build_defs passes it:
+#
+#   build_registry_module.nu <spec>
+#
 #
 #   files/        the module's own content (already extracted)
 #   nested/<call> each `nested` terraform_registry_module's own output, by the
@@ -25,8 +29,8 @@ def copy-contents [src: string, dest: string] {
     }
 }
 
-def main [spec_path: string, out: string, files: string] {
-    let spec = (open $spec_path | insert out $out | insert files $files)
+def main [spec: string] {
+    let spec = ($spec | from json | insert out $env.OUT)
     mkdir $spec.out
     # Dereferencing any symlinks Please staged the inputs as.
     copy-contents $spec.files ($spec.out | path join files)
