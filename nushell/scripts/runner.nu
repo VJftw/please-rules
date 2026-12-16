@@ -18,5 +18,9 @@ def --wrapped main [mode: string, base: string, src: string, lib: string, ...arg
     # runfiles.nu tells modules where to look for runtime files from this.
     $env.PLZ_NU_RUNFILES_ROOTS = ($roots | str join (char record_sep))
     let include_path = ($roots | first (if $mode == "staged" { 1 } else { 2 }) | append ($lib | path dirname))
-    exec $nu.current-exe --no-config-file --include-path ($include_path | str join (char record_sep)) $src ...$args
+    # Not --include-path: nu splits that on ":" on every platform, which breaks
+    # Windows paths like "C:\..."; NU_LIB_DIRS is split on the platform's own
+    # path-list separator.
+    $env.NU_LIB_DIRS = ($include_path | str join (char esep))
+    exec $nu.current-exe --no-config-file $src ...$args
 }
