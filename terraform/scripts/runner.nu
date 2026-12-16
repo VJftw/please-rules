@@ -72,6 +72,23 @@ def make-bin-dir [scratch: string, tf_bin: string]: nothing -> string {
     $bin_dir
 }
 
+# Copies everything in directory `src` - hidden files included - into
+# `dest` (created if needed) as real files and directories, following
+# symlinks anywhere in it: the built-in `cp -r` would keep them as symlinks.
+def copy-contents [src: string, dest: string] {
+    let src = ($src | path expand)
+    mkdir $dest
+    for entry in (do { cd $src; glob --follow-symlinks "**/*" }) {
+        let target = ($dest | path join ($entry | path relative-to $src))
+        if ($entry | path expand | path type) == "dir" {
+            mkdir $target
+        } else {
+            mkdir ($target | path dirname)
+            cp $entry $target
+        }
+    }
+}
+
 def --wrapped main [root: string, mode: string, config_path: string, ...args] {
     let config = (open $config_path)
     let tf_bin = (locate $root $mode $config.terraform)
@@ -85,8 +102,7 @@ def --wrapped main [root: string, mode: string, config_path: string, ...args] {
     let scratch_root = if $mode == "staged" { $root } else { $root | path join plz-out }
     let scratch = ($scratch_root | path join terraform $label_key)
     rm --recursive --force $scratch
-    mkdir ($scratch | path join tree)
-    ^cp -RL $"($tree)/." ($scratch | path join tree)
+    copy-contents $tree ($scratch | path join tree)
     ^chmod -R u+w $scratch
     let module_dir = ($scratch | path join tree $module.own_relpath)
 
