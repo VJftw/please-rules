@@ -90,7 +90,7 @@ $ plz run //:kubectl -- apply -R -f plz-out/gen/manifests/
 - **`helm_template`**: `helm template <release_name> <dir of chart_yaml>` - a single manifest, `<name>.yaml` (or `out`). `srcs` lists the chart's other files (`values.yaml`, `templates/**`, vendored `charts/**`); `values` are extra values files (`-f`, in order), `set_values` extra `--set` overrides, plus `namespace` and `include_crds` (default `True`). Helm's cache, config and data directories are kept inside the build, so your own Helm setup doesn't affect the output.
 - **`k8s_manifests`**: a directory, `<name>/`, of plain manifest files (`srcs`) and other rules' manifests (`deps`), each at its path relative to the repository root - so same-named files from different packages don't collide. Another `k8s_manifests` in `deps` has its contents merged in.
 - **`kubectl_binary`**: runs the plugin's `kubectl` with `plz run //path:name -- <args>`, against whatever kubeconfig the invoking environment points at. The plugin's own `///k8s//third_party/k8s:kubectl` is runnable directly too.
-- **`kustomize_tool`**, **`helm_tool`**, **`kubectl_tool`**: download each tool for the host platform (Linux and macOS, amd64 and arm64). Used for the defaults, and can be used directly to provide your own - a different `version`, your own `hashes`, a `url_template` for a mirror, or a different `bin_name`.
+- **`kustomize_tool`**, **`helm_tool`**, **`kubectl_tool`**: download each tool for the host platform (Linux, macOS and Windows, amd64 and arm64). Used for the defaults, and can be used directly to provide your own - a different `version`, your own `hashes`, a `url_template` for a mirror, or a different `bin_name`.
 
 ## Configuration
 
@@ -102,6 +102,7 @@ $ plz run //:kubectl -- apply -R -f plz-out/gen/manifests/
 | `HelmVersion`      | newest mirrored                | The version the default `Helm` downloads. |
 | `Kubectl`          | `//third_party/k8s:kubectl`    | The `kubectl` executable. |
 | `KubectlVersion`   | newest mirrored                | The version the default `Kubectl` downloads. |
+| `Nushell`          | `//third_party/nushell:nu\|nu` | The `nu` the plugin's build actions run with - see [Windows](../README.md#windows). Defaults to a Nushell the plugin downloads itself. |
 
 Every release's checksums are in the plugin's mirrors, `build_defs/{kustomize,helm,kubectl}_versions.build_defs` - Helm's verified against its GPG-signed checksums, kubectl's against its cosign signatures. See [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- <kustomize|helm|kubectl>`). Each default version is the newest release in the mirror, and moves to each new release as it's mirrored - set it yourself to stay on a version.
 
@@ -120,5 +121,7 @@ $ plz run //:kubectl -- version --client
 - `VERSION` - the plugin's current version.
 - `build_defs/k8s.build_defs` - the rules above.
 - `build_defs/*_versions.build_defs` - the generated checksum mirrors.
+- `scripts/` - the build actions (`k8s.nu`) and `kubectl_binary`'s launcher generator (`launcher.nu`), run with `Nushell`.
 - `third_party/k8s/BUILD` - the default `Kustomize`, `Helm` and `Kubectl`.
+- `third_party/nushell/BUILD` - the default `Nushell`.
 - `examples/` - an example repository, used for testing (see above).

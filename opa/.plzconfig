@@ -18,3 +18,9 @@ ConfigKey = ToolVersion
 DefaultValue = "1.23.2"
 Inherit = true
 Help = "The OPA version to download when Tool is left as its default. See https://github.com/open-policy-agent/opa/releases for available versions."
+
+[PluginConfig "nushell"]
+ConfigKey = Nushell
+DefaultValue = "//third_party/nushell:nu|nu"
+Inherit = true
+Help = "The nu executable the plugin's build actions and tests run with. Defaults to a Nushell build it downloads itself."

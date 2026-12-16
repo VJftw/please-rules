@@ -67,7 +67,7 @@ $ plz test //app:hello_test
 - **`nu_test`**: the same, run as a test - passes iff the script exits 0, so an uncaught error (e.g. a failed assertion from Nushell's own `std/assert` module) fails it. `args` are passed to its `def main`; `timeout`, `flaky`, `size` and `sandbox` work as for any other Please test.
 - **`nu_genrule`**: runs a Nushell script (`src`) at build time - `nu --no-config-file <src> <args...>` - to produce `outs`. It runs in the build's temporary directory, where `srcs` and `deps`' outputs are at their paths relative to the repository root (also on the include path, so `src` can `use` a `nu_library` from `deps`). `args` go through the shell first, so Please's build variables work in them, e.g. `$OUTS` or `$(location :foo)`.
 - **`nu_library`**: a reusable set of Nushell modules (`srcs`), that can itself `use` other `nu_library` rules via `deps`. A library's `deps` come along with it, so a rule only needs to list the libraries it `use`s directly - see `examples/lib/BUILD`'s `greeting`/`shout`.
-- **`nushell_tool`**: downloads Nushell for the host platform (Linux and macOS, amd64 and arm64). Used for the default `Tool`, and can be used directly to provide your own, e.g. a different `version` with your own `hashes`, or a `url_template` (with `{version}` and `{asset}` placeholders) for a mirror.
+- **`nushell_tool`**: downloads Nushell for the host platform (Linux, macOS and Windows, amd64 and arm64). Used for the default `Tool`, and can be used directly to provide your own, e.g. a different `version` with your own `hashes`, or a `url_template` (with `{version}` and `{asset}` placeholders) for a mirror.
 
 Scripts run with `nu --no-config-file`, so they behave the same regardless of the invoking user's own Nushell config.
 
@@ -93,7 +93,7 @@ Paths are relative to the repository root, for source files and other rules' out
 
 ## How it works
 
-`nu_binary`/`nu_test` build a small `/bin/sh` launcher that runs `nu --no-config-file --include-path <dirs> <src> <args...>`, propagating its exit code. `nu`, `src` and every (transitive) library are runtime dependencies of it, which Please stages next to a test (including a sandboxed one) and for `plz run --in_tmp_dir` - the launcher uses those when they're there. A plain `plz run` doesn't stage anything, so the launcher instead finds them relative to the repository root, which it works out from its own path (always under `plz-out`). Copying the launcher out of `plz-out` and running it from elsewhere isn't supported.
+`nu_binary`/`nu_test` build a small launcher - a `/bin/sh` script, or a batch file on Windows (see [Windows](../README.md#windows)) - that runs `scripts/runner.nu` with the plugin's `Tool`, which runs `nu --no-config-file --include-path <dirs> <src> <args...>`, propagating its exit code. `nu`, `src` and every (transitive) library are runtime dependencies of it, which Please stages next to a test (including a sandboxed one) and for `plz run --in_tmp_dir` - the launcher uses those when they're there. A plain `plz run` doesn't stage anything, so the launcher instead finds them relative to the repository root, which it works out from its own path (always under `plz-out`). Copying the launcher out of `plz-out` and running it from elsewhere isn't supported.
 
 ## Configuration
 
@@ -122,5 +122,6 @@ $ plz run //app:hello -- VJ
 - `build_defs/nushell.build_defs` - `nu_binary`, `nu_test`, `nu_genrule`, `nu_library` and `nushell_tool`.
 - `build_defs/versions.build_defs` - the generated checksum mirror.
 - `runfiles/runfiles.nu` - the `runfiles.nu` module (see above).
+- `scripts/` - the launcher generator (`launcher.nu`) and the runner it hands off to (`runner.nu`).
 - `third_party/nushell/BUILD` - the default `Tool`: a `nushell_tool` at `ToolVersion`.
 - `examples/` - an example repository, used for testing (see above).

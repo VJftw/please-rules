@@ -30,6 +30,12 @@ ConfigKey = DefaultFormat
 DefaultValue = "svg"
 Help = "The default output format for plantuml_diagram. One of svg, png, eps, pdf, txt, utxt."
 
+[PluginConfig "nushell"]
+ConfigKey = Nushell
+DefaultValue = "//third_party/nushell:nu|nu"
+Inherit = true
+Help = "The nu executable the plugin's build action runs with. Defaults to a Nushell build it downloads itself."
+
 ; The java plugin provides the rules that download PlantUML and a JDK.
 [Plugin "java"]
 Target = //:java

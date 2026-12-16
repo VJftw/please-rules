@@ -7,13 +7,42 @@
 # .github/scripts/mirrors/{kustomize,helm,kubectl}.nu.
 subinclude("//build_defs:kustomize_versions", "//build_defs:helm_versions", "//build_defs:kubectl_versions")
 
-_PLATFORMS = ["linux_amd64", "linux_arm64", "darwin_amd64", "darwin_arm64"]
+# The plugin's build actions and launcher generator - see scripts/. Each
+# build action is a single `nu --no-config-file <script> <args...>`
+# invocation (see _nu_cmd), so none of them need a POSIX shell.
+_SCRIPT = "///k8s//scripts:k8s"
+_LAUNCHER = "///k8s//scripts:launcher"
+
+_WINDOWS = CONFIG.OS == "windows"
+_EXE = ".exe" if _WINDOWS else ""
+
+# Windows releases are zips; everything else's are .tar.gz.
+_ARCHIVE_EXT = "zip" if _WINDOWS else "tar.gz"
+
+_PLATFORMS = ["linux_amd64", "linux_arm64", "darwin_amd64", "darwin_arm64", "windows_amd64", "windows_arm64"]
 
 _LOAD_RESTRICTORS = ["LoadRestrictionsNone", "LoadRestrictionsRootOnly"]
 
 
 def _shell_quote(arg:str) -> str:
     return "'" + arg.replace("'", "'\\''") + "'"
+
+
+def _nu_cmd(args:list) -> str:
+    # Runs a script of the plugin's with its nu, with `args` (after Please
+    # expands any $(location ...) in them). The script reads Please's own
+    # build variables ($OUT, $SRCS, $TOOLS_..., ...) from its environment.
+    # Only quoting for whatever runs the command is needed - no other shell
+    # syntax.
+    return " ".join(['"$TOOLS_NU" --no-config-file "$TOOLS_SCRIPT"'] + [_shell_quote(arg) for arg in args])
+
+
+def _nu_tools(script:str=_SCRIPT, tools:dict={}) -> dict:
+    # The plugin's nu and `script`, and any other `tools`.
+    all = {"nu": [CONFIG.K8S.NUSHELL], "script": [script]}
+    for key, value in tools.items():
+        all[key] = value
+    return all
 
 
 def _host_platform(tool:str) -> str:
@@ -30,17 +59,22 @@ def _default_hashes(mirror:dict, version:str, platform:str, url_template:str) ->
     return [f"sha256: {known}"] if known else []
 
 
-def _extract_tool(name:str, download:str, member:str, out:str, visibility:list, labels:list):
-    # Extracts just `member` (a path inside a .tar.gz) as a runnable binary.
+def _extract_tool(name:str, url:str, hashes:list, member:str, out:str, visibility:list, labels:list):
+    # Downloads and extracts the archive at `url`, and makes `member` (a path
+    # inside it) a runnable binary.
+    files = remote_file(
+        name = f"_{name}#extracted",
+        url = url,
+        out = f"_{name}_extracted",
+        hashes = hashes,
+        extract = True,
+    )
     return build_rule(
         name = name,
-        srcs = [download],
+        srcs = [files],
         outs = [out],
-        cmd = " && ".join([
-            'mkdir "$TMP_DIR/_extracted"',
-            'tar -xzf "$SRC" -C "$TMP_DIR/_extracted" ' + _shell_quote(member),
-            f'mv "$TMP_DIR/_extracted/{member}" "$OUT"',
-        ]),
+        tools = _nu_tools(),
+        cmd = _nu_cmd(["copy-file", member]),
         binary = True,
         building_description = "Extracting...",
         visibility = visibility,
@@ -62,21 +96,17 @@ def kustomize_tool(name:str, version:str, hashes:list=None, url_template:str=Non
               (build_defs/kustomize_versions.build_defs), if it's there and
               `url_template` isn't set.
       url_template: Downloads from here instead - with `{version}`, `{platform}`
-                    (e.g. `linux_amd64`) and `{ext}` (`tar.gz`) placeholders.
+                    (e.g. `linux_amd64`) and `{ext}` (`tar.gz`, or `zip` on
+                    Windows) placeholders.
       bin_name: The executable's name inside the archive.
       visibility: Visibility declaration of the rule.
       labels: Labels to apply to this rule.
     """
     platform = _host_platform("kustomize")
     template = url_template or "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version}/kustomize_v{version}_{platform}.{ext}"
-    download = remote_file(
-        name = name,
-        _tag = "download",
-        url = template.format(version = version, platform = platform, ext = "tar.gz"),
-        out = f"{name}.tar.gz",
-        hashes = hashes if hashes != None else _default_hashes(KUSTOMIZE_VERSIONS, version, platform, url_template),
-    )
-    return _extract_tool(name, download, bin_name, bin_name, visibility, labels)
+    url = template.format(version = version, platform = platform, ext = _ARCHIVE_EXT)
+    hashes = hashes if hashes != None else _default_hashes(KUSTOMIZE_VERSIONS, version, platform, url_template)
+    return _extract_tool(name, url, hashes, bin_name + _EXE, bin_name + _EXE, visibility, labels)
 
 
 def helm_tool(name:str, version:str, hashes:list=None, url_template:str=None, bin_name:str="helm",
@@ -93,8 +123,8 @@ def helm_tool(name:str, version:str, hashes:list=None, url_template:str=None, bi
               checksum mirror (build_defs/helm_versions.build_defs), if it's
               there and `url_template` isn't set.
       url_template: Downloads from here instead - with `{version}`,
-                    `{platform_dash}` (e.g. `linux-amd64`) and `{ext}` (`tar.gz`)
-                    placeholders.
+                    `{platform_dash}` (e.g. `linux-amd64`) and `{ext}` (`tar.gz`,
+                    or `zip` on Windows) placeholders.
       bin_name: The executable's name inside the archive's `<os>-<arch>/` directory.
       visibility: Visibility declaration of the rule.
       labels: Labels to apply to this rule.
@@ -102,14 +132,9 @@ def helm_tool(name:str, version:str, hashes:list=None, url_template:str=None, bi
     platform = _host_platform("helm")
     platform_dash = platform.replace("_", "-")
     template = url_template or "https://get.helm.sh/helm-v{version}-{platform_dash}.{ext}"
-    download = remote_file(
-        name = name,
-        _tag = "download",
-        url = template.format(version = version, platform_dash = platform_dash, ext = "tar.gz"),
-        out = f"{name}.tar.gz",
-        hashes = hashes if hashes != None else _default_hashes(HELM_VERSIONS, version, platform, url_template),
-    )
-    return _extract_tool(name, download, f"{platform_dash}/{bin_name}", bin_name, visibility, labels)
+    url = template.format(version = version, platform_dash = platform_dash, ext = _ARCHIVE_EXT)
+    hashes = hashes if hashes != None else _default_hashes(HELM_VERSIONS, version, platform, url_template)
+    return _extract_tool(name, url, hashes, f"{platform_dash}/{bin_name}{_EXE}", bin_name + _EXE, visibility, labels)
 
 
 def kubectl_tool(name:str, version:str, hashes:list=None, url_template:str=None, bin_name:str="kubectl",
@@ -130,7 +155,8 @@ def kubectl_tool(name:str, version:str, hashes:list=None, url_template:str=None,
               checksum mirror (build_defs/kubectl_versions.build_defs), if
               it's there and `url_template` isn't set.
       url_template: Downloads from here instead - with `{version}`, `{os}`,
-                    `{arch}` and `{ext}` (empty) placeholders.
+                    `{arch}` and `{ext}` (empty, or `.exe` on Windows)
+                    placeholders.
       bin_name: The downloaded executable's name.
       visibility: Visibility declaration of the rule.
       labels: Labels to apply to this rule.
@@ -139,8 +165,8 @@ def kubectl_tool(name:str, version:str, hashes:list=None, url_template:str=None,
     template = url_template or "https://dl.k8s.io/release/v{version}/bin/{os}/{arch}/kubectl{ext}"
     return remote_file(
         name = name,
-        url = template.format(version = version, os = CONFIG.OS, arch = CONFIG.ARCH, ext = ""),
-        out = bin_name,
+        url = template.format(version = version, os = CONFIG.OS, arch = CONFIG.ARCH, ext = _EXE),
+        out = bin_name + _EXE,
         hashes = hashes if hashes != None else _default_hashes(KUBECTL_VERSIONS, version, platform, url_template),
         binary = True,
         visibility = visibility,
@@ -192,28 +218,15 @@ def kustomize_build(name:str, kustomization:str, srcs:list=[], resources:dict={}
         fail("kustomize_build's kustomization must be a file in this package")
     kustomization_dir = join_path(package_name(), dirname(kustomization))
 
-    # Copy each resource into place next to the kustomization - in the build's
-    # own (writable) temporary directory, not the real source tree.
-    cmd = []
-    for path in sorted(resources.keys()):
-        label = resources[path]
-        dest = join_path(kustomization_dir, path)
-        quoted_dest = _shell_quote(dest)
-        cmd += [f'mkdir -p "$(dirname {quoted_dest})"', f'cp "$(location {label})" {quoted_dest}']
-    cmd += [" ".join([
-        '"$TOOL" build',
-        _shell_quote(kustomization_dir),
-        '--output "$OUT"',
-        "--load-restrictor",
-        load_restrictor,
-    ])]
+    # Each resource is copied into place next to the kustomization.
+    placed = json({path: f"$(location {label})" for path, label in resources.items()})
 
     return build_rule(
         name = name,
         srcs = {"kustomization": [kustomization], "srcs": srcs, "resources": sorted(resources.values())},
         outs = [out or f"{name}.yaml"],
-        tools = [CONFIG.K8S.KUSTOMIZE],
-        cmd = " && ".join(cmd),
+        tools = _nu_tools(tools = {"kustomize": [CONFIG.K8S.KUSTOMIZE]}),
+        cmd = _nu_cmd(["kustomize-build", kustomization_dir, load_restrictor, placed]),
         building_description = "Rendering kustomization...",
         visibility = visibility,
         labels = labels + ["k8s"],
@@ -243,26 +256,20 @@ def helm_template(name:str, chart_yaml:str, srcs:list=[], values:list=[], set_va
         fail("helm_template's chart_yaml must be a file in this package")
     chart_dir = join_path(package_name(), dirname(chart_yaml))
 
-    args = ['"$TOOL" template', _shell_quote(release_name or name), _shell_quote(chart_dir)]
+    args = ["helm-template", release_name or name, chart_dir]
     if namespace:
-        args += ["--namespace", _shell_quote(namespace)]
+        args += ["--namespace", namespace]
     if include_crds:
         args += ["--include-crds"]
-    args += ['$(for f in $SRCS_VALUES; do echo -f "$f"; done)']
     for value in set_values:
-        args += ["--set", _shell_quote(value)]
+        args += ["--set", value]
 
     return build_rule(
         name = name,
         srcs = {"chart_yaml": [chart_yaml], "srcs": srcs, "values": values},
         outs = [out or f"{name}.yaml"],
-        tools = [CONFIG.K8S.HELM],
-        cmd = " && ".join([
-            # Helm's own config/cache/data directories, out of the way of
-            # (and not depending on) the user's.
-            'export HELM_CACHE_HOME="$TMP_DIR/.helm/cache" HELM_CONFIG_HOME="$TMP_DIR/.helm/config" HELM_DATA_HOME="$TMP_DIR/.helm/data"',
-            " ".join(args) + ' > "$OUT"',
-        ]),
+        tools = _nu_tools(tools = {"helm": [CONFIG.K8S.HELM]}),
+        cmd = _nu_cmd(args),
         building_description = "Rendering chart...",
         visibility = visibility,
         labels = labels + ["k8s"],
@@ -291,10 +298,8 @@ def k8s_manifests(name:str, srcs:list=[], deps:list=[], visibility:list=None, la
         name = name,
         srcs = srcs + deps,
         outs = [name],
-        cmd = " && ".join([
-            'mkdir -p "$OUT"',
-            'for f in $SRCS; do if [ -d "$f" ]; then cp -RL "$f/." "$OUT/"; else mkdir -p "$OUT/$(dirname "$f")" && cp -L "$f" "$OUT/$f"; fi; done',
-        ]),
+        tools = _nu_tools(),
+        cmd = _nu_cmd(["manifests"]),
         building_description = "Aggregating manifests...",
         visibility = visibility,
         labels = labels + ["k8s"],
@@ -315,37 +320,20 @@ def kubectl_binary(name:str, visibility:list=None, labels:list=[]):
       visibility: Visibility declaration of the rule.
       labels: Labels to apply to this rule.
     """
+    # A launcher (see scripts/launcher.nu) that runs kubectl.
     tool = CONFIG.K8S.KUBECTL
     if looks_like_build_label(tool):
-        tool_path = f"$(out_exe {tool})"
-        tools = [tool]
+        kubectl = {"rt": f"$(location {tool})", "repo": f"$(out_exe {tool})"}
+        tools = _nu_tools(_LAUNCHER, {"kubectl": [tool]})
     else:
-        tool_path = tool
-        tools = []
-    launcher = "\n".join([
-        "#!/bin/sh",
-        "# Generated by the k8s Please plugin: runs kubectl.",
-        'case "$0" in /*) self="$0" ;; *) self="$PWD/$0" ;; esac',
-        "kubectl=__KUBECTL__",
-        # Relative to the repository root - which Please always runs this
-        # from under, in plz-out.
-        'case "$kubectl" in */*) kubectl="${self%%/plz-out/*}/$kubectl" ;; esac',
-        'exec "$kubectl" "$@"',
-        "",
-    ])
+        # A command on the host's PATH, or a path to one.
+        kubectl = tool
+        tools = _nu_tools(_LAUNCHER)
     return build_rule(
         name = name,
-        outs = [name],
+        outs = [name + (".bat" if _WINDOWS else "")],
         tools = tools,
-        # Please can give a built tool's path as an absolute one - store it
-        # relative to the repository root instead, so the launcher doesn't
-        # depend on where the repository is.
-        cmd = "\n".join([
-            f"cat > \"$TMP_DIR/launcher.sh\" << 'EOF'\n{launcher}EOF",
-            f'kubectl="{tool_path}"',
-            'case "$kubectl" in /*/plz-out/*) kubectl="plz-out/${kubectl#*/plz-out/}" ;; esac',
-            'sed -e "s#__KUBECTL__#$kubectl#" "$TMP_DIR/launcher.sh" > "$OUT"',
-        ]),
+        cmd = _nu_cmd([json({"plugin": "k8s", "exe": kubectl, "args": []})]),
         binary = True,
         building_description = "Generating launcher...",
         visibility = visibility,

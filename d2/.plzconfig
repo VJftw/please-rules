@@ -33,3 +33,9 @@ Help = "The default layout engine for d2_diagram, e.g. dagre or elk."
 ConfigKey = DefaultTheme
 DefaultValue = "0"
 Help = "The default theme for d2_diagram, as an ID or name - see `d2 themes`."
+
+[PluginConfig "nushell"]
+ConfigKey = Nushell
+DefaultValue = "//third_party/nushell:nu|nu"
+Inherit = true
+Help = "The nu executable the plugin's build actions and tests run with. Defaults to a Nushell build it downloads itself."

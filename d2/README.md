@@ -55,7 +55,7 @@ $ plz test //docs:fmt_test
 - **`d2_diagram`**: `d2 --layout <layout> --theme <theme> [flags...] <src> <out>` - renders `src` to `<src's basename>.<format>` (or `out`). `format` is one of `svg` (the default), `png`, `pdf`, `pptx`, `gif` or `txt` (ASCII art). `layout`, `theme`, `dark_theme`, `sketch`, `pad` and `target` are D2's own flags of the same names, and `args` passes any others. Imports (`...@file`, `x: @file`) are resolved relative to `src`, as when running D2 directly - list the files or `d2_library` rules it imports in `deps`.
 - **`d2_library`**: a set of D2 files for diagrams (and other libraries) to import - e.g. shared classes, variables or styles - listed in their `deps`. Its own `deps` are exported, so a diagram only needs to list the libraries it imports directly.
 - **`d2_fmt_test`**: `d2 fmt --check <srcs...>` as a Please test, passing iff every file is formatted the way `d2 fmt` would format it. `srcs` can include `d2_library` rules, checking their files (and their deps') too.
-- **`d2_tool`**: downloads D2 for the host platform (Linux and macOS, amd64 and arm64). Used for the default `Tool`, and can be used directly to provide your own - a different `version`, your own `hashes`, or a `url_template` (with `{version}` and `{asset}` placeholders) for a mirror.
+- **`d2_tool`**: downloads D2 for the host platform (Linux, macOS and Windows, amd64 and arm64). Used for the default `Tool`, and can be used directly to provide your own - a different `version`, your own `hashes`, or a `url_template` (with `{version}` and `{asset}` placeholders) for a mirror.
 
 A PDF's bytes differ from one render to the next (D2 embeds the time it was rendered); every other format is reproducible.
 
@@ -68,6 +68,7 @@ A PDF's bytes differ from one render to the next (D2 embeds the time it was rend
 | `DefaultFormat` | `svg`                 | `d2_diagram`'s default `format`. |
 | `DefaultLayout` | `dagre`               | `d2_diagram`'s default `layout` - e.g. `dagre` or `elk`. |
 | `DefaultTheme`  | `0`                   | `d2_diagram`'s default `theme`, as an ID or name - see `d2 themes`. |
+| `Nushell`       | `//third_party/nushell:nu\|nu` | The `nu` the plugin's build actions and tests run with - see [Windows](../README.md#windows). Defaults to a Nushell the plugin downloads itself. |
 
 Every D2 release from 0.8.2 (the first to publish a `SHA256SUMS` file) has its checksums in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- d2`). The default version is the newest release in the mirror, and moves to each new release as it's mirrored - set it yourself to stay on a version. For an older version, give `d2_tool` its `hashes`.
 
@@ -85,5 +86,7 @@ $ cd examples && plz test //...
 - `VERSION` - the plugin's current version.
 - `build_defs/d2.build_defs` - `d2_diagram`, `d2_library`, `d2_fmt_test` and `d2_tool`.
 - `build_defs/versions.build_defs` - the generated checksum mirror.
+- `scripts/d2.nu` - the build actions and tests, run with `Nushell`.
 - `third_party/d2/BUILD` - the default `Tool`: a `d2_tool` at `ToolVersion`.
+- `third_party/nushell/BUILD` - the default `Nushell`.
 - `examples/` - an example repository, used for testing (see above).

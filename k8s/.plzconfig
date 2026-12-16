@@ -42,3 +42,9 @@ ConfigKey = KubectlVersion
 DefaultValue = "1.37.4"
 Inherit = true
 Help = "The kubectl version to download when Kubectl is left as its default."
+
+[PluginConfig "nushell"]
+ConfigKey = Nushell
+DefaultValue = "//third_party/nushell:nu|nu"
+Inherit = true
+Help = "The nu executable the plugin's build actions run with. Defaults to a Nushell build it downloads itself."

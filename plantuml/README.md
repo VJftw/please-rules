@@ -56,12 +56,13 @@ $ plz build //:architecture_svg
 | `Jar`           | `//third_party/java:plantuml`       | The PlantUML jar: a build target or a path on the host. |
 | `ToolVersion`   | newest mirrored                     | The PlantUML version the default `Jar` downloads. |
 | `DefaultFormat` | `svg`                               | The default `format` for `plantuml_diagram`. |
+| `Nushell`       | `//third_party/nushell:nu\|nu`      | The `nu` the plugin's build action runs with - see [Windows](../README.md#windows). Defaults to a Nushell the plugin downloads itself. |
 
 Every PlantUML release's jar checksum is in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- plantuml`). The default version is the newest release in the mirror, and moves to each new release as it's mirrored - set it yourself to stay on a version.
 
 The diagram is written to stdout, so the JVM runs with its own logging sent to stderr and its shared performance-data file turned off - otherwise its warnings (e.g. when several renders run at once) would end up in the output.
 
-The default `Java` is a Temurin 25 JDK, available for Linux and macOS on amd64 and arm64. On other platforms, set `Java` to a `java` of your own.
+The default `Java` is a Temurin 25 JDK, available for Linux and macOS on amd64 and arm64, and Windows on amd64 - where it's extracted as-is, since the java plugin's `java_toolchain` needs a POSIX shell. On other platforms, set `Java` to a `java` of your own.
 
 ### The java plugin
 
@@ -85,5 +86,7 @@ $ cd examples && plz test //...
 - `VERSION` - the plugin's current version.
 - `build_defs/plantuml.build_defs` - `plantuml_diagram` and `plantuml_library`.
 - `build_defs/versions.build_defs` - the generated checksum mirror.
+- `scripts/plantuml.nu` - the build action, run with `Nushell`.
 - `third_party/java/BUILD` - the default `Jar` (a `maven_jar` at `ToolVersion`) and `Java` (a `java_toolchain`).
+- `third_party/nushell/BUILD` - the default `Nushell`.
 - `examples/` - an example repository, used for testing (see above).

@@ -9,6 +9,7 @@ Monorepo of [VJftw](https://github.com/VJftw)'s plugins for the [Please](https:/
 - [Layout](#layout)
 - [Releasing](#releasing)
 - [Checksum mirrors](#checksum-mirrors)
+- [Windows](#windows)
 - [Adding a new plugin](#adding-a-new-plugin)
 
 ## Plugins
@@ -60,7 +61,9 @@ please-rules/
     .plzconfig          # names it and declares its config options
     VERSION             # its current version
     build_defs/         # its rules, and its generated checksum mirror(s)
-    third_party/        # the tools it downloads by default
+    scripts/            # its build actions and runners, in Nushell
+    third_party/        # the tools it downloads by default - including the
+                        # nu its scripts run with
     examples/           # a separate Please repository consuming the plugin
                         # from this checkout - its test suite (see its README)
   registry/plugins/     # every released plugin version - see Releasing
@@ -72,9 +75,11 @@ please-rules/
       registry.nu       # versions, registry entries and release archives
       mirror.nu         # refreshes the checksum mirrors - see Checksum mirrors
       mirrors/          # each tool's mirror, and the driver they share
+      actions_test.nu   # runs the plugins' scripts directly - see Windows
     actions/setup-please/  # installs a pinned Please, for the workflows
     workflows/
-      ci.yml            # plz build/test on every plugin's examples/
+      ci.yml            # plz build/test on every plugin's examples/, and
+                        # actions_test.nu on Windows
       registry.yml      # on pull requests: `registry.nu check`
       release.yml       # on every merge to main: releases new versions
       nightly.yml       # refreshes the checksum mirrors
@@ -119,7 +124,7 @@ $ cd .github && plz run //scripts:mirror
 $ cd .github && plz run //scripts:mirror -- terraform helm
 ```
 
-Each refresh also moves the plugin's default version of the tool (e.g. opa's `ToolVersion`) to the newest one mirrored, so a plugin downloads the latest release unless you set that version yourself - pin it to stay on one. The same goes for the terraform plugin's own Nushell (`terraform/third_party/nushell/BUILD`, with its hashes), which follows the newest Nushell release. The examples' deliberately older versions (e.g. terraform's) are left alone.
+Each refresh also moves the plugin's default version of the tool (e.g. opa's `ToolVersion`) to the newest one mirrored, so a plugin downloads the latest release unless you set that version yourself - pin it to stay on one. The same goes for each plugin's own Nushell (`<plugin>/third_party/nushell/BUILD`, with its hashes - see [Windows](#windows)), which follows the newest Nushell release. The examples' deliberately older versions (e.g. terraform's) are left alone.
 
 It's incremental - only releases published since the last refresh are looked up - and `.github/workflows/nightly.yml` runs it every night, opening (or updating) a single `chore: update version mirrors` pull request with any new versions, including each changed plugin's version bump and registry entry. See that workflow's own comments for the GitHub App it can open it as, so CI runs on it.
 
@@ -133,6 +138,21 @@ $ cd .github && plz run //scripts:mirror -- --all terraform
 
 Each tool's mirror is a module in `.github/scripts/mirrors/` exporting `mirror []`, which returns a record of what's specific to that tool: its name, generated file and variable, the header describing it, how to list its versions and how to get one version's verified checksums - plus, optionally, a setup step such as importing signing keys, and the version pins to keep at the newest release - its plugin's default version (see `plzconfig-default`), and any others. The driver they share - `mirrors/common.nu` - does the rest, and documents that record in full. Add the module to the `tools` record in `mirror.nu`, and the tool to its plugin's entry in `nightly.yml`'s matrix.
 
+## Windows
+
+Every plugin is written to work on Windows as well as Linux and macOS, ready for when Please runs there - which it doesn't yet ([thought-machine/please#2563](https://github.com/thought-machine/please/issues/2563)). So nothing depends on a POSIX shell or tools:
+
+- Every build action is a single `nu --no-config-file <script> <args...>` invocation, of one of the plugin's `scripts/*.nu` - the shape of Bazel's `run_binary` - with Please's build variables (`$SRCS`, `$OUT`, `$TOOLS_...`) read from its environment. The rule's `cmd` only quotes those arguments, so it'd map directly onto a build system that runs a binary rather than a shell. Tests work the same way.
+- The scripts run with a `nu` each plugin downloads itself (its `Nushell` config, `third_party/nushell/BUILD` - the nushell plugin uses its own `Tool`), so they don't depend on another plugin, or on anything installed.
+- The `plz run`/`plz test` targets a plugin generates (`nu_binary`, `terraform_root`, `<name>_hugo`, `kubectl_binary`) are a small launcher that only finds its runtime files and runs a program with them - a `/bin/sh` script, or a batch file on Windows - generated by `scripts/launcher.nu`, which is the same in each plugin that has one. Everything else they do is in a Nushell runner script.
+- Every tool is downloaded for Windows too (as `.exe`s, from `.zip`s where that's what's published), verified against the same checksum mirrors.
+
+Since Please can't run on Windows, CI checks this by running `.github/scripts/actions_test.nu` on a Windows runner: it downloads each tool's Windows build (at its plugin's default version) and checks it against the plugin's checksum mirror, then runs each plugin's scripts directly, against small fixtures - the same way Please would run them. The launchers themselves aren't run there. It runs on Linux too:
+
+```console
+$ nu --no-config-file .github/scripts/actions_test.nu [<plugin>...]
+```
+
 ## Adding a new plugin
 
-A new top-level directory with its own `.plzconfig` (with a `[PluginDefinition]`), a `VERSION` file (e.g. `0.1.0`) and an `examples/` Please repository loading it from this checkout - plus an entry in `ci.yml`'s matrix, and in `nightly.yml`'s if it has a checksum mirror. `registry.nu` and `release.yml` handle any plugin directory generically; its first pull request adds its first version, as for any other change.
+A new top-level directory with its own `.plzconfig` (with a `[PluginDefinition]`), a `VERSION` file (e.g. `0.1.0`) and an `examples/` Please repository loading it from this checkout - plus an entry in `ci.yml`'s matrix, and in `nightly.yml`'s if it has a checksum mirror. Its build actions should be Nushell scripts (see [Windows](#windows)), run with its own `third_party/nushell/BUILD` (a copy of another plugin's - add the plugin to `OWN_NU_PLUGINS` in `mirrors/nushell.nu`, so it's kept up to date) and tested in `actions_test.nu`. `registry.nu` and `release.yml` handle any plugin directory generically; its first pull request adds its first version, as for any other change.

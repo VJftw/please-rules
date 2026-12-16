@@ -51,7 +51,7 @@ $ plz run //site:public_hugo -- server        # live-reloading preview
 - **`hugo_site`**: renders the site into a directory, `<name>/` (or `out`), via `hugo --source <dir of config> --destination <out> --noBuildLock`. `srcs` must list every file the site needs (content, layouts, static, assets, data, i18n, archetypes, themes...). They're copied (dereferencing symlinks, which Hugo's walkers skip) into a scratch directory first. `base_url` (`--baseURL`), `environment` (`--environment`, default `production` - set explicitly, so an ambient `HUGO_ENVIRONMENT` can't change the output), `minify` (`--minify`) and `extra_args` are passed through.
 
   It also defines **`<name>_hugo`**, which runs the plugin's `hugo` against the same site - e.g. `plz run //site:public_hugo -- server` for a live-reloading preview, or any other one-off subcommand. It builds the site's other rules' outputs first, then stages the site in a temporary directory: the site's own top-level directories and config are symlinked to your source tree, so editing them live-reloads (and `hugo new` writes to your real files), and other rules' outputs - e.g. rendered diagrams - are copied in. A top-level directory that holds any of those outputs is copied as a whole instead, so its source files don't live-reload, and changed outputs need the runner run again.
-- **`hugo_tool`**: downloads Hugo for the host platform (Linux amd64/arm64, and macOS's universal `.pkg`, unpacked with `pkgutil`). Used for the default `Tool`, and can be used directly to provide your own - a different `version`/`variant`, your own `hashes`, or a `url_template` (with `{version}` and `{asset}` placeholders) for a mirror.
+- **`hugo_tool`**: downloads Hugo for the host platform (Linux amd64/arm64, macOS's universal `.pkg` - unpacked with `pkgutil` - and Windows amd64, or arm64 for the non-extended variants). Used for the default `Tool`, and can be used directly to provide your own - a different `version`/`variant`, your own `hashes`, or a `url_template` (with `{version}` and `{asset}` placeholders) for a mirror.
 
 ## Generated files and directories
 
@@ -100,6 +100,7 @@ Markdown (each `---` starts a new slide), with [plantuml](../plantuml) and
 | `Tool`        | `//third_party/hugo:hugo` | The `hugo` executable: a build target, or a command on the host's PATH. |
 | `ToolVersion` | newest mirrored           | The Hugo version the default `Tool` downloads. |
 | `ToolVariant` | `extended`                | Which build the default `Tool` downloads: `extended`, `hugo`, `extended_withdeploy` or `withdeploy`. |
+| `Nushell`     | `//third_party/nushell:nu\|nu` | The `nu` the plugin's build actions and `<name>_hugo` run with - see [Windows](../README.md#windows). Defaults to a Nushell the plugin downloads itself. |
 
 The `extended` build's checksums for every Hugo release are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- hugo`). The default version is the newest release in the mirror, and moves to each new release as it's mirrored - set it yourself to stay on a version. Other variants are downloaded unverified unless you give `hugo_tool` `hashes`.
 
@@ -119,5 +120,7 @@ $ cd examples && plz test //...
 - `VERSION` - the plugin's current version.
 - `build_defs/hugo.build_defs` - `hugo_site` and `hugo_tool`.
 - `build_defs/versions.build_defs` - the generated checksum mirror.
+- `scripts/` - the build actions (`hugo.nu`), `<name>_hugo`'s runner (`preview.nu`) and the generator for its launcher (`launcher.nu`), run with `Nushell`.
 - `third_party/hugo/BUILD` - the default `Tool`: a `hugo_tool` at `ToolVersion`/`ToolVariant`.
+- `third_party/nushell/BUILD` - the default `Nushell`.
 - `examples/` - an example repository, used for testing (see above).

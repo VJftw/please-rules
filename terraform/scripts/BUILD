@@ -3,4 +3,4 @@
     name = script,
     srcs = [f"{script}.nu"],
     visibility = ["PUBLIC"],
-) for script in ["build_module", "build_registry_module", "runner"]]
+) for script in ["build_module", "build_registry_module", "launcher", "runner", "tools"]]

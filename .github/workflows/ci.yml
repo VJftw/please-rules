@@ -25,3 +25,29 @@ jobs:
       - name: plz test //... (${{ matrix.plugin }} examples)
         working-directory: ${{ matrix.plugin }}/examples
         run: plz test //...
+
+  # Please doesn't run on Windows (yet), so this runs each plugin's build
+  # actions, tests and runners directly with nu instead - as a build system
+  # with something like Bazel's `run_binary` would - after checking each
+  # tool's Windows download against its plugin's checksum mirror. See
+  # .github/scripts/actions_test.nu.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same nu the plugins download for their own build actions.
+      - name: Install Nushell
+        shell: pwsh
+        run: |
+          $build = Get-Content -Raw terraform/third_party/nushell/BUILD
+          $version = [regex]::Match($build, '\n_VERSION = "([^"]+)"').Groups[1].Value
+          $sha256 = [regex]::Match($build, '"windows_amd64": \["[^"]+", "([0-9a-f]{64})"\]').Groups[1].Value
+          $zip = "$env:RUNNER_TEMP\nu.zip"
+          Invoke-WebRequest "https://github.com/nushell/nushell/releases/download/$version/nu-$version-x86_64-pc-windows-msvc.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $sha256) { throw "nu $version's sha256 doesn't match $sha256" }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\nu"
+          "$env:RUNNER_TEMP\nu" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Run the plugins' actions
+        run: nu --no-config-file .github/scripts/actions_test.nu
