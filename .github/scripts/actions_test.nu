@@ -389,7 +389,11 @@ def "test terraform" [] {
         providers: [$provider]
         validate: true
     }
-    action [terraform scripts build_module.nu] [($spec | to json)] $dir {OUT: root_module, TOOLS_TERRAFORM: $terraform}
+    # No network, so the provider can only come from the mirror - Terraform
+    # just warns about a CLI config it can't parse, and falls back to the
+    # registry.
+    let offline = {HTTPS_PROXY: "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9"}
+    action [terraform scripts build_module.nu] [($spec | to json)] $dir ({OUT: root_module, TOOLS_TERRAFORM: $terraform} | merge $offline)
     let module = ($dir | path join root_module)
     check (($module | path join tree root main.tf) | path exists) "build_module.nu: validates a module"
 
@@ -405,7 +409,7 @@ def "test terraform" [] {
         env: {TF_IN_AUTOMATION: "1"}
         env_labels: {}
     } | to json | save --force $config
-    let plan = (^(nu-exe) --no-config-file (repo | path join terraform scripts runner.nu) $dir repo $config plan -input=false -no-color)
+    let plan = (with-env $offline { ^(nu-exe) --no-config-file (repo | path join terraform scripts runner.nu) $dir repo $config plan -input=false -no-color })
     check ($plan =~ "random_pet.this will be created") "runner.nu: plans a root"
 }
 

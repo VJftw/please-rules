@@ -27,7 +27,7 @@
 # fail loudly, not silently reach out to the network.
 def provider-cli-config [mirror_roots: list<string>]: nothing -> string {
     let blocks = ($mirror_roots | each {|root|
-        $"\n  filesystem_mirror {\n    path    = \"($root)\"\n    include = [\"*/*/*\"]\n  }"
+        $"\n  filesystem_mirror {\n    path    = \"($root | str replace --all '\' '/')\"\n    include = [\"*/*/*\"]\n  }"
     } | str join "\n")
     $"\ndisable_checkpoint = true\n\nprovider_installation {\n($blocks)\n  direct {\n    exclude = [\"*/*/*\"]\n  }\n}\n"
 }
