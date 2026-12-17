@@ -39,7 +39,7 @@ Help = "The kubectl executable, as a Please target or a command on the host's PA
 
 [PluginConfig "kubectl_version"]
 ConfigKey = KubectlVersion
-DefaultValue = "1.37.4"
+DefaultValue = "1.38.0"
 Inherit = true
 Help = "The kubectl version to download when Kubectl is left as its default."
 
