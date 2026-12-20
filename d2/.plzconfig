@@ -15,7 +15,7 @@ Help = "The d2 executable, as a Please target or a command on the host's PATH. L
 
 [PluginConfig "tool_version"]
 ConfigKey = ToolVersion
-DefaultValue = "0.11.0"
+DefaultValue = "0.12.0"
 Inherit = true
 Help = "The D2 version to download when Tool is left as its default. See https://github.com/d2lang/d2/releases for available versions."
 
