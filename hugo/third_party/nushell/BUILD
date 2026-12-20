@@ -2,15 +2,15 @@
 # and runners (scripts/*.nu) run with - downloaded here, rather than needing
 # the nushell plugin too. Kept at the newest Nushell release, with its
 # hashes, by .github/scripts/mirrors/nushell.nu.
-_VERSION = "0.117.0"
+_VERSION = "0.118.0"
 
 _PLATFORMS = {
-    "linux_amd64": ["x86_64-unknown-linux-musl", "2b808786d44af41170a29f8b9a15b5113bb6ea5dda9221098eca932f8a149924"],
-    "linux_arm64": ["aarch64-unknown-linux-musl", "19966b94ae19f52e2cf0402cb99844ddfa06e2361cf6c77b1b2e29abd17e9188"],
-    "darwin_amd64": ["x86_64-apple-darwin", "f44a99227d1fd19d7da9b4a60adbe32bf45700dc25f1a3cb08e4979dee0c1b2f"],
-    "darwin_arm64": ["aarch64-apple-darwin", "1d0e642ef3bff22113a82749a0fa24a0126f4fea0db46a5909e56e94a4b57527"],
-    "windows_amd64": ["x86_64-pc-windows-msvc", "8a135f25d3f22f1542107eb117e94628af35ce65402cbc098bfb26914227d3b2"],
-    "windows_arm64": ["aarch64-pc-windows-msvc", "68f4188b0ddb883ec17d9265909e18c4cc551bbd6b61c82fa6c5c641afc3198f"],
+    "linux_amd64": ["x86_64-unknown-linux-musl", "e092c5e6ce99401850b12cc7e8e7ff642c5f976db13130e2a2add7e4f2b87b56"],
+    "linux_arm64": ["aarch64-unknown-linux-musl", "0d3c1a8db25e21b922c48a6b7837b9ed09e4e12fe1b215942f8145605de1e6ec"],
+    "darwin_amd64": ["x86_64-apple-darwin", "452089261daf2f75bdba437c99c90d335ef93030ba3805decc0ebf7109964a05"],
+    "darwin_arm64": ["aarch64-apple-darwin", "c5068c9eb4f4d78504ac8acf5899655964db42ee6aa443256970bf02e89a046c"],
+    "windows_amd64": ["x86_64-pc-windows-msvc", "6ba22579b3c2c9a4a7754b195f83469b2dc2106642f5cc9d880d26300a8978b0"],
+    "windows_arm64": ["aarch64-pc-windows-msvc", "e4ff8333acfd6341b58c3e3163f59af75a9b30a4d189dd5cf97a3ccafd90329e"],
 }
 
 _platform = f"{CONFIG.OS}_{CONFIG.ARCH}"
