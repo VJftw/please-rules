@@ -38,7 +38,8 @@ def "main copy-file" [path: string] {
 
 def "main unpack-pkg" [] {
     let expanded = ($env.TMP_DIR | path join expanded)
-    ^pkgutil --expand-full $env.SRCS $expanded
+    # By its full path: /usr/sbin isn't on the PATH Please builds with.
+    ^/usr/sbin/pkgutil --expand-full $env.SRCS $expanded
     let hugo = (glob --no-dir ($expanded | path join "**" "hugo") | first)
     cp $hugo $env.OUT
 }
