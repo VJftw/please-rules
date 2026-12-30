@@ -11,7 +11,13 @@ jobs:
       fail-fast: false
       matrix:
         plugin: [nushell, plantuml, d2, opa, hugo, k8s, terraform]
-    runs-on: ubuntu-latest
+        os: [ubuntu-latest]
+        # Hugo's macOS release is a .pkg, unpacked by the plugin's own code.
+        include:
+          - plugin: hugo
+            os: macos-latest
+    name: test (${{ matrix.plugin }}${{ matrix.os == 'macos-latest' && ', macos' || '' }})
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-please
