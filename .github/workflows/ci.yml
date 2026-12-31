@@ -15,8 +15,8 @@ jobs:
         # Hugo's macOS release is a .pkg, unpacked by the plugin's own code.
         include:
           - plugin: hugo
-            os: macos-latest
-    name: test (${{ matrix.plugin }}${{ matrix.os == 'macos-latest' && ', macos' || '' }})
+            os: macos-15-intel
+    name: test (${{ matrix.plugin }}${{ matrix.os == 'macos-15-intel' && ', macos' || '' }})
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
