@@ -23,7 +23,7 @@ Help = "The Hugo version to download when Tool is left as its default. See https
 ConfigKey = ToolVariant
 DefaultValue = "extended"
 Inherit = true
-Help = "Which Hugo release build to download when Tool is left as its default: extended (the default - adds the Sass/SCSS support most themes expect), hugo (the plain build), extended_withdeploy or withdeploy (which also bundle `hugo deploy`). Only extended is covered by the checksum mirror."
+Help = "Which Hugo release build to download when Tool is left as its default: extended (the default - adds the Sass/SCSS support most themes expect), hugo (the plain build), extended_withdeploy or withdeploy (which also bundle `hugo deploy`). Hugo 0.170.0 removed the extended builds, so from then on extended means the standard one. Only the default, extended, is covered by the checksum mirror (and, from 0.170.0, hugo)."
 
 [PluginConfig "nushell"]
 ConfigKey = Nushell

@@ -276,7 +276,7 @@ def hugo-archive []: nothing -> record {
     let ext = if (is-windows) { "zip" } else { "tar.gz" }
     {
         version: $version
-        path: (download $"https://github.com/gohugoio/hugo/releases/download/v($version)/hugo_extended_($version)_($os_arch).($ext)" (mirrored-sha [hugo build_defs versions.build_defs] $version (platform)))
+        path: (download $"https://github.com/gohugoio/hugo/releases/download/v($version)/hugo_($version)_($os_arch).($ext)" (mirrored-sha [hugo build_defs versions.build_defs] $version (platform)))
     }
 }
 

@@ -2,7 +2,7 @@
 
 A [Please](https://please.build) plugin for building [Hugo](https://gohugo.io/) static sites (`hugo_site`), with a runnable `hugo` for live local previews.
 
-By default it downloads Hugo (the `extended` build, with the Sass/SCSS support most themes expect) from [GitHub Releases](https://github.com/gohugoio/hugo/releases), so it doesn't need to be installed.
+By default it downloads Hugo (the `extended` build before 0.170.0, which [removed it](#hugo-0170-and-the-extended-build) in favour of the standard one) from [GitHub Releases](https://github.com/gohugoio/hugo/releases), so it doesn't need to be installed.
 
 ## Usage
 
@@ -51,7 +51,7 @@ $ plz run //site:public_hugo -- server        # live-reloading preview
 - **`hugo_site`**: renders the site into a directory, `<name>/` (or `out`), via `hugo --source <dir of config> --destination <out> --noBuildLock`. `srcs` must list every file the site needs (content, layouts, static, assets, data, i18n, archetypes, themes...). They're copied (dereferencing symlinks, which Hugo's walkers skip) into a scratch directory first. `base_url` (`--baseURL`), `environment` (`--environment`, default `production` - set explicitly, so an ambient `HUGO_ENVIRONMENT` can't change the output), `minify` (`--minify`) and `extra_args` are passed through.
 
   It also defines **`<name>_hugo`**, which runs the plugin's `hugo` against the same site - e.g. `plz run //site:public_hugo -- server` for a live-reloading preview, or any other one-off subcommand. It builds the site's other rules' outputs first, then stages the site in a temporary directory: the site's own top-level directories and config are symlinked to your source tree, so editing them live-reloads (and `hugo new` writes to your real files), and other rules' outputs - e.g. rendered diagrams - are copied in. A top-level directory that holds any of those outputs is copied as a whole instead, so its source files don't live-reload, and changed outputs need the runner run again.
-- **`hugo_tool`**: downloads Hugo for the host platform (Linux amd64/arm64, macOS's universal `.pkg` - unpacked with `pkgutil` - and Windows amd64, or arm64 for the non-extended variants). Used for the default `Tool`, and can be used directly to provide your own - a different `version`/`variant`, your own `hashes`, or a `url_template` (with `{version}` and `{asset}` placeholders) for a mirror.
+- **`hugo_tool`**: downloads Hugo for the host platform (Linux amd64/arm64, macOS's universal `.pkg` - unpacked with `pkgutil` - and Windows amd64 and arm64 - the extended builds before 0.170.0 have no Windows arm64). Used for the default `Tool`, and can be used directly to provide your own - a different `version`/`variant`, your own `hashes`, or a `url_template` (with `{version}` and `{asset}` placeholders) for a mirror.
 
 ## Generated files and directories
 
@@ -102,7 +102,11 @@ Markdown (each `---` starts a new slide), with [plantuml](../plantuml) and
 | `ToolVariant` | `extended`                | Which build the default `Tool` downloads: `extended`, `hugo`, `extended_withdeploy` or `withdeploy`. |
 | `Nushell`     | `//third_party/nushell:nu\|nu` | The `nu` the plugin's build actions and `<name>_hugo` run with - see [Windows](../README.md#windows). Defaults to a Nushell the plugin downloads itself. |
 
-The `extended` build's checksums for every Hugo release are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- hugo`). The default version is the newest release in the mirror, and moves to each new release as it's mirrored - set it yourself to stay on a version. Other variants are downloaded unverified unless you give `hugo_tool` `hashes`.
+The default variant's checksums for every Hugo release are in the plugin's mirror, `build_defs/versions.build_defs` - see [Checksum mirrors](../README.md#checksum-mirrors) (`cd .github && plz run //scripts:mirror -- hugo`). The default version is the newest release in the mirror, and moves to each new release as it's mirrored - set it yourself to stay on a version. Other variants are downloaded unverified unless you give `hugo_tool` `hashes`.
+
+### Hugo 0.170 and the extended build
+
+Hugo 0.170.0 removed the `extended` build: there's one Hugo binary, without LibSass (Sass needs [Dart Sass](https://gohugo.io/functions/css/sass/#dart-sass)). So from that version `extended` downloads the standard archive, and `extended_withdeploy` the `withdeploy` one. Upstream still publishes `hugo_extended_*` copies of some Linux and Windows archives, but none for macOS.
 
 ## Testing
 

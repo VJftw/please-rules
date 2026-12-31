@@ -17,14 +17,23 @@ runs:
         set -euo pipefail
         dir="$HOME/.please/$PLEASE_VERSION"
         mkdir -p "$dir" "$HOME/.please/bin"
-        curl -fsSL "https://get.please.build/linux_amd64/${PLEASE_VERSION}/please_${PLEASE_VERSION}.tar.gz" \
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) platform=linux_amd64 ;;
+          macOS-X64) platform=darwin_amd64 ;;
+          macOS-ARM64) platform=darwin_arm64 ;;
+          *) echo "no Please build for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+        esac
+        curl -fsSL "https://get.please.build/${platform}/${PLEASE_VERSION}/please_${PLEASE_VERSION}.tar.gz" \
           | tar -xzf - --strip-components=1 -C "$dir"
         ln -sf "$dir/please" "$HOME/.please/bin/plz"
         # Sandboxed tests (`sandbox = True`) exec please_sandbox, which Please
         # looks up on its PATH rather than next to its own binary - without it
         # they fail with "exec: no command".
-        ln -sf "$dir/please_sandbox" "$HOME/.please/bin/please_sandbox"
-        sudo ln -sf "$dir/please_sandbox" /usr/local/bin/please_sandbox
+        # Linux only, like the sandbox itself.
+        if [ "$RUNNER_OS" = Linux ]; then
+          ln -sf "$dir/please_sandbox" "$HOME/.please/bin/please_sandbox"
+          sudo ln -sf "$dir/please_sandbox" /usr/local/bin/please_sandbox
+        fi
         echo "$HOME/.please/bin" >>"$GITHUB_PATH"
         "$HOME/.please/bin/plz" --version
 
@@ -32,6 +41,7 @@ runs:
     # Please's test sandbox (`sandbox = True`) needs to unshare the network
     # and mount namespaces - without this it fails to start the test command.
     - name: Allow unprivileged user namespaces
+      if: runner.os == 'Linux'
       shell: bash
       run: |
         sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
